@@ -26,6 +26,7 @@ const { values: a } = parseArgs({ options: {
   headful: { type: 'boolean', default: false },
   'keep-profile': { type: 'boolean', default: false },
   append: { type: 'boolean', default: false },
+  'lab-port': { type: 'string', default: '8443' },
   'profile-template': { type: 'string', default: '' },
   'no-map-hosts': { type: 'boolean', default: false },
 } });
@@ -41,7 +42,8 @@ const rawFile = path.join(outDir, `${tag}.raw-arrivals.jsonl`);
 const guardLog = path.join(outDir, `${tag}.guard-log.jsonl`);
 if (!a.append) for (const f of [jsonl, rawFile, guardLog]) fs.rmSync(f, { force: true });
 
-const server = await startServer();
+const LAB = Number(a['lab-port']), WSP = LAB + 1;
+const server = await startServer({ port: LAB, wsPort: WSP });
 let browserVersion = '';
 const scenarioIds = a.scenarios!.split(',');
 for (const sid of scenarioIds) {
@@ -49,7 +51,7 @@ for (const sid of scenarioIds) {
     const run = createRun(sid);
     let profileDir: string | undefined;
     if (a['profile-template']) { profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-profile-')); fs.cpSync(path.resolve(a['profile-template']), profileDir, { recursive: true }); for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', 'DevToolsActivePort']) fs.rmSync(path.join(profileDir, f), { force: true }); }
-    const b = await launchChromium({ executable: a.browser!, headless: !a.headful, profileDir, mapHosts: !a['no-map-hosts'] });
+    const b = await launchChromium({ executable: a.browser!, headless: !a.headful, profileDir, mapHosts: !a['no-map-hosts'], labPort: LAB, wsPort: WSP });
     browserVersion = b.version;
     const sessions = new Sessions(b.cdp);
     const guard = guardOn ? new Guard(b.cdp, sessions, loadConfig(path.resolve(ROOT, a.config!)), guardLog) : undefined;

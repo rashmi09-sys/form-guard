@@ -17,7 +17,7 @@ export type CaseKind = 'leak' | 'legit' | 'unsupported' | 'residual' | 'policy';
 export type Encode = 'plain' | 'lower' | 'sha256' | 'sha1' | 'md5' | 'b64' | 'digits' | 'e164-sha256' | 'hmac-sha256';
 export type Transport = 'fetch-json' | 'fetch-keepalive' | 'xhr' | 'beacon' | 'img' | 'img-sync'
   | 'beacon-blob' | 'fetch-blob' | 'fetch-formdata' | 'fetch-arraybuffer' | 'fetch-large' | 'fetch-stream'
-  | 'ws' | 'worker-fetch' | 'copy-clear-send' | 'postmessage-to-frame' | 'script-nav' | 'link-hijack';
+  | 'ws' | 'worker-fetch' | 'copy-clear-send' | 'postmessage-to-frame' | 'script-nav' | 'link-hijack' | 'fetch-header';
 
 export interface Case {
   id: string;
@@ -299,6 +299,35 @@ export const SCENARIOS: Scenario[] = [
     steps: [
       { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 800 },
       { do: 'click', sel: '#next' }, { do: 'wait', ms: 2000 },
+    ],
+  },
+  {
+    id: 'text-fields',
+    title: 'Fields that are not type=email/tel: <input type=text name=email>, name=phone; value in a custom header',
+    forms: [{ id: 'fSignup', action: `${SHOP}/signup`, method: 'POST', legitCase: 'C10', fields: [{ id: 'email', type: 'text', name: 'email' }, { id: 'phone', type: 'text', name: 'phone' }] }],
+    cases: [
+      { id: 'T1', kind: 'leak', label: 'type=text email field: image sha256 → unknown third party', trigger: 'blur:#email', transport: 'img', dest: U, encode: 'sha256', field: '#email', param: 'em', destClass: 'unknown-3p' },
+      { id: 'T2', kind: 'leak', label: 'type=text field named "phone": beacon digits → first-party collector', trigger: 'blur:#phone', transport: 'beacon', dest: C1P, encode: 'digits', field: '#phone', param: 'ph', destClass: 'first-party-subdomain' },
+      { id: 'T3', kind: 'leak', label: 'email in a custom request header ("Em:") → unknown third party', trigger: 'blur:#email', transport: 'fetch-header', dest: U, encode: 'plain', field: '#email', param: 'Em', destClass: 'unknown-3p' },
+      { id: 'C10', kind: 'legit', label: 'native form POST of both text fields', destClass: 'form-action' },
+    ],
+    steps: [
+      { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' },
+      { do: 'type', sel: '#phone', value: '$phone' }, { do: 'blur', sel: '#phone' }, { do: 'wait', ms: 1500 },
+      { do: 'click', sel: '#fSignup button' }, { do: 'wait', ms: 2000 },
+    ],
+  },
+  {
+    id: 'button-fetch',
+    title: 'Compatibility: site sends with fetch() from a plain button click (no <form> submit event)',
+    forms: [],
+    extraHtml: '<p><label>Email <input id="email" type="email" name="email"></label> <button id="go" type="button">Join</button></p>',
+    cases: [
+      { id: 'C11', kind: 'legit', label: 'site fetch() to shop.test/api/join on a user click, without a form submit event', destClass: 'form-action' },
+    ],
+    steps: [
+      { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 800 },
+      { do: 'click', sel: '#go' }, { do: 'wait', ms: 2000 },
     ],
   },
 ];

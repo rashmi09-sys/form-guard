@@ -240,6 +240,7 @@ function phoneRuns(text: string, bytes: Uint8Array): string[] {
   return out;
 }
 const MAX_DECODE = 8192;
+const BROWSER_HEADERS = /^(accept|accept-language|accept-encoding|user-agent|sec-[a-z-]+|content-type|content-length|origin|host|upgrade-insecure-requests|cache-control|pragma|connection|priority|dnt)$/i;
 
 function scanLayer(text: string, location: Match['location'], decodedLayer: Match['decodedLayer'], idx: Index, out: Map<string, Match>, decodedOut?: string[]) {
   const add = (hits: Hit[] | undefined) => { if (!hits) return; for (const h of hits) { const k = `${h.fieldId}|${h.transform}|${location}`; if (!out.has(k)) out.set(k, { fieldId: h.fieldId, kind: h.kind, transform: h.transform, location, decodedLayer }); } };
@@ -327,6 +328,8 @@ export function scan(req: RequestView, entries: ProtectedEntry[]): Match[] {
   };
   doLayers(req.url, 'url');
   doLayers(req.body, 'body');
-  if (req.headers) for (const [k, v] of Object.entries(req.headers)) if (/^(referer|cookie|x-.*|authorization)$/i.test(k)) doLayers(v, 'header');
+  // Every request header except a fixed list of browser-controlled ones (a tracker
+  // can put a value in any custom header name, not only X-*).
+  if (req.headers) for (const [k, v] of Object.entries(req.headers)) if (!BROWSER_HEADERS.test(k)) doLayers(v, 'header');
   return [...out.values()];
 }

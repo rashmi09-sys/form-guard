@@ -85,49 +85,65 @@ if priv:
 page = f"""<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Form Guard: recorded results</title>
 <style>
-:root{{--ink:#1c1c1a;--mute:#6b6b66;--line:#e2e1dc;--leak:#c8371d;--ok:#2e7d4f;--idle:#f1f0ec}}
-body{{margin:0;font:15px/1.5 -apple-system,system-ui,sans-serif;color:var(--ink);background:#fbfbf9}}
-.wrap{{max-width:1040px;margin:0 auto;padding:28px 20px 60px}} h1{{font-size:30px;margin:0;letter-spacing:-.01em}} h2{{margin:36px 0 6px;font-size:21px}} h3{{margin:22px 0 6px;font-size:16px}}
-.lede{{font-size:17px;color:#33332f;margin:6px 0 14px}} .banner{{border:1px solid #d9c27a;background:#fdf7e3;border-radius:8px;padding:10px 14px;font-size:14px}}
-.grid{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}} .col{{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px 14px}}
-.col h4{{margin:0 0 8px;font-size:15px}} .ev{{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:7px;margin-bottom:6px;background:var(--idle);font-size:13.5px;opacity:.25;transition:opacity .3s}}
+:root{{--ink:#1c1c1a;--mute:#6b6b66;--line:#e2e1dc;--leak:#c8371d;--ok:#2e7d4f;--idle:#f1f0ec;--acc:#de5833}}
+body{{margin:0;font:16px/1.55 -apple-system,system-ui,"Segoe UI",sans-serif;color:var(--ink);background:#fbfbf9}}
+.wrap{{max-width:1040px;margin:0 auto;padding:22px 20px 60px}} h1{{font-size:clamp(30px,5vw,44px);line-height:1.08;margin:6px 0 10px;letter-spacing:-.015em;text-wrap:balance}}
+h2{{margin:40px 0 8px;font-size:22px}} h3{{margin:22px 0 6px;font-size:16px}}
+.tag{{display:inline-block;font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;background:#fdf0dc;color:#8a5a00;border:1px solid #efd9a7}}
+.lede{{font-size:19px;color:#33332f;margin:0 0 18px;max-width:780px}}
+.steps{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 6px}} .step{{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}}
+.step b{{display:block;font-size:15px;margin-bottom:4px}} .step .n{{color:var(--acc);font-weight:700;margin-right:6px}}
+.big{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}} .stat{{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}} .stat b{{font-size:30px;display:block;letter-spacing:-.01em}}
+.stat.good b{{color:var(--ok)}} .stat.bad b{{color:var(--leak)}}
+.banner{{border:1px solid #d9c27a;background:#fdf7e3;border-radius:10px;padding:10px 14px;font-size:14px;margin:12px 0}}
+.grid{{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}} .col{{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px}}
+.col h4{{margin:0 0 8px;font-size:15px}} .ev{{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;margin-bottom:6px;background:var(--idle);font-size:13.5px;opacity:.25;transition:opacity .3s}}
 .ev.show{{opacity:1}} .ev.leak.show{{background:#fbe9e5}} .ev.legit.show{{background:#e5f3ea}} .dot{{width:11px;height:11px;border-radius:50%;margin-top:5px;flex:none;background:#bbb}}
 .ev.leak .dot{{background:var(--leak)}} .ev.legit .dot{{background:var(--ok)}} .none{{color:var(--mute);font-size:13.5px;padding:6px 8px}}
-button{{font:inherit;padding:7px 16px;border-radius:7px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}}
+button{{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;min-height:40px}}
 table{{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}} td,th{{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}} th{{background:#f6f5f1}} .n{{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}}
-.big{{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}} .stat{{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}} .stat b{{font-size:26px;display:block}}
-.warn{{border-left:4px solid #d9c27a;padding:6px 12px;background:#fdf7e3}} small{{color:var(--mute)}} code{{background:var(--idle);padding:1px 5px;border-radius:4px}}
-@media(max-width:720px){{.grid,.big{{grid-template-columns:1fr}}}}
+.warn{{border-left:4px solid #d9c27a;padding:8px 12px;background:#fdf7e3}} small{{color:var(--mute)}} code{{background:var(--idle);padding:1px 5px;border-radius:4px;font-size:.92em}}
+details{{margin:10px 0}} summary{{cursor:pointer;font-weight:600}} .scroll{{overflow-x:auto}}
+img.shot{{width:100%;border:1px solid var(--line);border-radius:12px;margin-top:8px}}
+@media(max-width:720px){{.grid,.big,.steps{{grid-template-columns:1fr}}}}
 </style></head><body><div class=wrap>
-<h1>Submit should mean submit.</h1>
-<p class=lede>Your browser should protect what you type, not just where you browse. Form Guard is a research prototype that blocks requests carrying an email or phone number you typed, before (or beyond) the submission you actually made. That holds for unknown trackers and for the site's own collectors, in plain, hashed or encoded form.</p>
-<div class=banner><b>This page shows recorded results. It does not run any protection.</b> Every number and every event below was recorded by the Leak Lab receivers in real runs ({esc(browser)}, commit <code>{esc(commit)}</code>, {esc(date)}). Live enforcement runs locally: <code>npm run demo</code>. Form Guard is independent research, not a DuckDuckGo product.</div>
+<span class=tag>Recorded evidence · not an active protection</span>
+<h1>Websites can take your email before you press Submit.</h1>
+<p class=lede>Scripts on a page can read what you type into a form and send it away, often hashed and often through the site's own domain, so tracker blocklists don't see it. <b>Form Guard</b> is a research prototype that blocks those requests in the browser, and still lets your real submission through.</p>
 
-<h2>The live demo (screenshot of a real local run)</h2>
-<p>Run locally with <code>npm run demo</code>: three Chromium windows, the same synthetic page, real blocking. Every tile is a request the local Leak Lab server actually received.</p>
-<img src="demo-screenshot.jpg" alt="Live demo: without protection 4 unintended receivers got the email; with Form Guard 0, and the signup still succeeded" style="width:100%;border:1px solid #e2e1dc;border-radius:10px">
+<h2>How it works</h2>
+<div class=steps>
+<div class=step><b><span class=n>1</span>It knows what you typed</b>An observer, hidden from page scripts, sees the email or phone number in form fields.</div>
+<div class=step><b><span class=n>2</span>It checks every request</b>Each outgoing request is paused and checked for that value: plain, URL-encoded, Base64, or SHA-256/SHA-1/MD5 hashed. No destination is trusted by default, not even the site's own collector.</div>
+<div class=step><b><span class=n>3</span>Submit means submit</b>Pressing Submit lets the form's data go to the form's own destination. Anything else carrying the value is blocked.</div>
+</div>
+
+<h2>Verified results</h2>
+<div class=big>
+<div class="stat good"><b>{lk_off}/{n} → {lk_on}/{n}</b>leak attempts that reached a receiver, without → with Form Guard</div>
+<div class="stat"><b>{lg_off}/{m} → {lg_on}/{m}</b>legitimate functions that worked, without → with Form Guard</div>
+<div class="stat"><b>{S[off_tag]['meta']['runs_per_scenario']} runs × {len(set(c['scenario'] for c in S[off_tag]['cases']))} scenarios</b>controlled synthetic pages; evidence = what the receiving servers logged</div>
+</div>
+<div class=banner><b>This page is recorded evidence, not an active protection.</b> Every number and event here was logged by the Leak Lab receiving servers in real runs ({esc(browser)}, commit <code>{esc(commit)}</code>, {esc(date)}). The protection itself runs locally: <code>npm run demo</code>. Independent research; not a DuckDuckGo product.</div>
+<img class=shot src="https://raw.githubusercontent.com/rashmi09-sys/form-guard/main/docs/demo-screenshot.png" alt="Live demo screenshot: same page, same synthetic email; without protection 4 unintended receivers got it, with Form Guard none did and the signup still succeeded" onerror="this.remove()">
 
 <h2>One typed email, replayed from a real run</h2>
 <p>A synthetic newsletter page. The user types <code>DDG.Synthetic+…@Example.test</code>, leaves the field, waits, then presses Subscribe. These are the requests that actually arrived, in their recorded order.</p>
 <button id=play>▶ Replay recorded run</button>
 <div class=grid><div class=col id=off><h4>Chromium, no protection</h4></div><div class=col id=on><h4>Chromium + Form Guard (research instrumentation)</h4></div></div>
 
-<h2>All scenarios, {S[off_tag]['meta']['runs_per_scenario']} runs each</h2>
-<div class=big>
-<div class=stat><b>{lk_off}/{n} → {lk_on}/{n}</b>in-scope leak case-runs that reached a receiver, without → with Form Guard</div>
-<div class=stat><b>{lg_off}/{m} → {lg_on}/{m}</b>legitimate case-runs that worked, without → with Form Guard</div>
-<div class=stat><b>2 known breakages</b>SSO <code>login_hint</code> hand-off (policy P6 not implemented) and the same-endpoint race residual (A1c)</div>
-</div>
-{''.join(sections)}
+<h2>Every scenario</h2>
+<details><summary>Show all {len(S[off_tag]['cases'])} cases with per-case results</summary><div class=scroll>{''.join(sections)}</div></details>
 
-<h2>Browser comparison</h2>
+<h2>Compared with other browsers</h2>
 {compare_rows()}
 
 <h2>What Form Guard does not do</h2>
 <ul>
 <li>Nothing after the legitimate submission leaves the browser: a site's server can still forward your data.</li>
 <li>No keyed or salted hashes, encryption, or values split across requests (the published transformation list is in the repo).</li>
-<li>WebSocket message frames are not covered (case A7a above).</li>
+<li>WebSocket message frames are not covered (case A7a).</li>
+<li>A script that rewrites a link just before the user clicks it can still send a plaintext value through that navigation (case A8a, a measured residual of the SSO rule).</li>
 <li>v1 protects email and phone only. Results come from controlled synthetic pages; real-site breakage is unmeasured.</li>
 <li>The prototype runs in Chromium over the DevTools Protocol. A production version would be a content-scope-scripts feature plus native hooks, and none of it runs in a DuckDuckGo app.</li>
 </ul>

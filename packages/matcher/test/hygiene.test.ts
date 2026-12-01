@@ -14,3 +14,9 @@ test('non-protectable values are rejected', () => {
   assert.equal(protect('f', 'not-an-email', 'email'), null);
   assert.equal(protect('f', '12345', 'phone'), null);
 });
+
+test('values in custom (non X-) headers are detected; browser headers are ignored', () => {
+  const e = protect('f', v, 'email')!;
+  assert.equal(scan({ url: 'https://x.test/', headers: { 'Em': v } }, [e]).length, 1);
+  assert.equal(scan({ url: 'https://x.test/', headers: { 'User-Agent': 'Mozilla/5.0 ' + 'x' } }, [e]).length, 0);
+});

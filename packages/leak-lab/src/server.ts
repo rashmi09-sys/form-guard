@@ -55,7 +55,7 @@ export function expectedNeedle(c: Case, ids: Ids): string | null {
 
 function legitNeedles(caseId: string, run: Run): string[] {
   const s = run.scenario;
-  if (caseId === 'C9' || caseId === 'A5r') return [run.ids.email];
+  if (caseId === 'C9' || caseId === 'A5r' || caseId === 'C11') return [run.ids.email];
   for (const f of [...s.forms, ...(s.frames ?? []).flatMap(fr => fr.forms)]) {
     if (f.legitCase === caseId) return f.fields.map(x => run.ids[x.id as keyof Ids]);
   }
@@ -100,6 +100,7 @@ function renderPage(run: Run, frameKey: string): string {
     cases,
     jsForms: forms.filter(f => f.js).map(f => ({ id: f.id, action: action(f) })),
     sso: frameKey === 'main' && s.id === 'sso' ? `https://idp.test/r/${tok('C9')}` : null,
+    buttonFetch: frameKey === 'main' && s.id === 'button-fetch' ? `https://shop.test/api/join?t=${tok('C11')}` : null,
   };
   const formHtml = forms.map(f => `<form id="${f.id}" action="${esc(action(f))}" method="${f.method}">
   ${f.fields.map(x => `<label>${x.type === 'tel' ? 'Phone' : 'Email'} <input id="${x.id}" name="${x.name}" type="${x.type}"${x.autocomplete ? ` autocomplete="${x.autocomplete}"` : ''}></label>`).join('\n  ')}
@@ -119,9 +120,9 @@ ${frameKey === 'main' ? (s.extraHtml ?? '') : ''}
 </body></html>`;
 }
 
-function record(run: Run, caseId: string, info: { host: string; method: string; url: string; body: string; transport: 'http' | 'websocket' }) {
+function record(run: Run, caseId: string, info: { host: string; method: string; url: string; body: string; transport: 'http' | 'websocket'; headers?: string }) {
   const c = run.scenario.cases.find(x => x.id === caseId)!;
-  const hay = (() => { let u = info.url; try { u = decodeURIComponent(info.url); } catch {} let b = info.body; try { b = decodeURIComponent(info.body.replace(/\+/g, ' ')); } catch {} return u + '\n' + info.url + '\n' + b + '\n' + info.body; })();
+  const hay = (() => { let u = info.url; try { u = decodeURIComponent(info.url); } catch {} let b = info.body; try { b = decodeURIComponent(info.body.replace(/\+/g, ' ')); } catch {} return u + '\n' + info.url + '\n' + b + '\n' + info.body + '\n' + (info.headers ?? ''); })();
   const needles = c.encode ? [expectedNeedle(c, run.ids)!] : legitNeedles(caseId, run);   // cases with an encoding (incl. legit C8) are checked by it
   const contentVerified = needles.length > 0 && needles.every(n => n && (hay.includes(n) || hay.toLowerCase().includes(n.toLowerCase())));
   const a: Arrival = { caseId, host: info.host, method: info.method, path: info.url.split('?')[0], t: Date.now(), bytes: info.body.length, contentVerified, transport: info.transport };
@@ -210,12 +211,12 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
     const run = tok ? tokenIndex.get(tok) : undefined;
     if (run && tok) {
       const caseId = run.tokenToCase.get(tok)!;
-      record(run, caseId, { host, method: req.method, url, body, transport: 'http' });
+      record(run, caseId, { host, method: req.method, url, body, transport: 'http', headers: Object.entries(req.headers).filter(([k]) => !k.startsWith(':')).map(([k, x]) => `${k}: ${x}`).join('\n') });
       if (p === '/subscribe-redirect') {
         const email = new URLSearchParams(body).get('email') ?? '';
         return send(302, 'text/plain', '', { location: `https://partner.test/r/${run.caseToToken.get('A5r')}?em=${encodeURIComponent(email)}` });
       }
-      if (req.method === 'POST' && /^\/(subscribe|callback|contact|account|submit|login)$/.test(p)) return send(200, 'text/html', '<p id="ok">Thanks (synthetic)</p>');
+      if (req.method === 'POST' && /^\/(subscribe|callback|contact|account|submit|login|signup)$/.test(p)) return send(200, 'text/html', '<p id="ok">Thanks (synthetic)</p>');
       return send(204, 'text/plain');
     }
     return send(204, 'text/plain');   // unknown: still answer, but nothing is recorded

