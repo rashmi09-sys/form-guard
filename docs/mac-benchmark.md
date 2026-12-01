@@ -1,6 +1,6 @@
 # Running the competitive benchmark on macOS (DuckDuckGo, Brave, Chrome)
 
-This is the step that turns "Chrome has no protection" into a real comparison. Nothing here has been run yet: the results in `results/` are Linux Chrome for Testing only until these runs are committed.
+This is the step that turns "Chrome has no protection" into a real comparison. **Nothing here has been run yet**, and the scripts have not been executed on macOS by the author of this repo (they were written on Linux). the results in `results/` are Linux Chrome for Testing only until these runs are committed.
 
 ## 0. Prerequisites
 
@@ -34,10 +34,10 @@ node bench/run.ts --browser "/Applications/Google Chrome.app/Contents/MacOS/Goog
 
 ## 3. DuckDuckGo (manual protocol)
 
-DuckDuckGo for macOS can't be driven over CDP. Run the Leak Lab server on port 443:
+DuckDuckGo for macOS can't be driven over CDP. `setup.sh` forwards port 443 to 8443 on loopback, so the server runs unprivileged:
 
 ```bash
-sudo node packages/leak-lab/src/server.ts --port 443 --results results/<date>-mac
+node packages/leak-lab/src/server.ts --results results/<date>-mac
 ```
 
 In DuckDuckGo, open `https://lab.test/manual`. Enter the browser label with its exact version (e.g. `duckduckgo-macos-1.xxx-default`), choose a scenario and follow the numbered steps: paste the shown synthetic identifier, press Tab, click Submit. Then press **Record result**. Do 10 runs per scenario, and screen-record the session. Repeat in Safari if you want it included.
