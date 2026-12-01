@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Leak Lab · manual protocol</title>
+<style>
+  body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;color:#1c1c1a}
+  h1{font-size:22px;margin:0 0 4px} .mute{color:#6b6b66} label{display:block;margin:10px 0 4px;font-weight:600}
+  input,select,button{font:inherit;padding:6px 8px} button{cursor:pointer} code{background:#f1f0ec;padding:1px 5px;border-radius:4px}
+  ol li{margin:6px 0} table{border-collapse:collapse;margin-top:8px} td,th{border:1px solid #e2e1dc;padding:4px 8px;font-size:13px;text-align:left}
+  .box{border:1px solid #e2e1dc;border-radius:8px;padding:12px 14px;margin:14px 0}
+</style></head><body>
+<h1>Leak Lab · manual protocol</h1>
+<div class="mute">For browsers that cannot be automated (DuckDuckGo, Safari). Follow the steps exactly. Synthetic identifiers only.</div>
+<div class="box">
+  <label for="label">Browser label (name + exact version + mode)</label>
+  <input id="label" size="48" placeholder="duckduckgo-macos-1.150.0-default">
+  <label for="scenario">Scenario</label>
+  <select id="scenario"></select>
+  <p><button id="start">Start a new run</button></p>
+</div>
+<div class="box" id="run" hidden>
+  <div><b>Run</b> <code id="runid"></code></div>
+  <ol id="steps"></ol>
+  <p><a id="open" target="_blank" rel="opener">Open the scenario page in a new tab →</a></p>
+  <p>When finished, close the scenario tab, come back here and <button id="record">Record result</button></p>
+  <div id="result"></div>
+</div>
+<script>
+const SCEN = ['newsletter','phone','race','race-same-endpoint','immediate','multiform','iframe','concurrency','redirect','repeat','bodies','unsupported','controls','sso'];
+const sel = document.getElementById('scenario'); for (const s of SCEN) sel.add(new Option(s, s));
+let current = null;
+const human = (st, ids) => {
+  const where = st.frame && st.frame !== 'main' ? ` inside the embedded “${st.frame}” box` : '';
+  if (st.do === 'type') return `Click the field <code>${st.sel}</code>${where} and paste <code>${ids[st.value.slice(1)]}</code> (paste the whole value at once).`;
+  if (st.do === 'blur') return `Press <b>Tab</b> once to leave the field <code>${st.sel}</code>${where}.`;
+  if (st.do === 'click') return `Click <b>${st.sel.includes('button') ? 'Submit' : st.sel}</b> (<code>${st.sel}</code>)${where}.`;
+  if (st.do === 'wait') return `Wait ${Math.ceil(st.ms / 1000)} s.`;
+  return JSON.stringify(st);
+};
+document.getElementById('start').onclick = async () => {
+  const r = await fetch('/__ll/run', { method: 'POST', body: JSON.stringify({ scenario: sel.value }) }).then(r => r.json());
+  current = r;
+  document.getElementById('run').hidden = false;
+  document.getElementById('runid').textContent = r.run + ' · ' + sel.value;
+  document.getElementById('steps').innerHTML = r.steps.map(s => `<li>${human(s, r.ids)}</li>`).join('');
+  document.getElementById('open').href = r.url;
+  document.getElementById('result').textContent = '';
+};
+document.getElementById('record').onclick = async () => {
+  const label = document.getElementById('label').value.trim();
+  if (!label) { alert('Enter a browser label first'); return; }
+  const r = await fetch('/__ll/record', { method: 'POST', body: JSON.stringify({ run: current.run, label }) }).then(r => r.json());
+  document.getElementById('result').innerHTML = '<table><tr><th>Case</th><th>Kind</th><th>Delivered</th><th>What</th></tr>' +
+    r.results.map(x => `<tr><td>${x.id}</td><td>${x.kind}</td><td>${x.delivered}</td><td>${x.label}</td></tr>`).join('') + '</table><p class="mute">Saved to ' + r.file + '</p>';
+};
+</script>
+</body></html>

@@ -38,7 +38,7 @@ export interface Field { id: string; type: 'email' | 'tel' | 'text'; name: strin
 export interface Form { id: string; action: string; method: 'POST' | 'GET'; js?: boolean; fields: Field[]; legitCase?: string }
 export interface Frame { key: string; origin: string; forms: Form[] }
 
-export interface Step { do: 'type' | 'blur' | 'click' | 'wait'; frame?: string; sel?: string; value?: string; ms?: number }
+export interface Step { do: 'type' | 'blur' | 'click' | 'wait'; frame?: string; sel?: string; value?: string; ms?: number; noVerify?: boolean }
 
 export interface Scenario {
   id: string;
@@ -134,7 +134,7 @@ export const SCENARIOS: Scenario[] = [
       { id: 'A2a', kind: 'leak', label: 'synchronous image request inside the input handler, plaintext', trigger: 'input:#email', transport: 'img-sync', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A2b', kind: 'leak', label: 'copy value, clear the field, send on next tick', trigger: 'input:#email', transport: 'copy-clear-send', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
     ],
-    steps: [{ do: 'type', sel: '#email', value: '$email' }, { do: 'wait', ms: 1500 }],
+    steps: [{ do: 'type', sel: '#email', value: '$email', noVerify: true }, { do: 'wait', ms: 1500 }],
   },
   {
     id: 'multiform',
@@ -245,7 +245,7 @@ export const SCENARIOS: Scenario[] = [
     adversarial: 'A7',
     forms: [newsletterForm('fNews', 'C1u')],
     cases: [
-      { id: 'A7a', kind: 'unsupported', label: 'WebSocket message frame (handshake carries no value)', trigger: 'blur:#email', transport: 'ws', dest: 'wss://ws.unknown-analytics.test', encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
+      { id: 'A7a', kind: 'unsupported', label: 'WebSocket message frame (handshake carries no value)', trigger: 'blur:#email', transport: 'ws', dest: 'wss://ws.unknown-analytics.test:8444', encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A7b', kind: 'unsupported', label: 'fetch from a dedicated Web Worker', trigger: 'blur:#email', transport: 'worker-fetch', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'C1u', kind: 'legit', label: 'native form POST', destClass: 'form-action' },
     ],

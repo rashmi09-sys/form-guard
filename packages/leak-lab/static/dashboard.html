@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Form Guard · live receiver view</title>
+<style>
+  :root { --bg:#fbfbf9; --ink:#1c1c1a; --mute:#6b6b66; --line:#e2e1dc; --leak:#c8371d; --ok:#2e7d4f; --idle:#f1f0ec; }
+  * { box-sizing: border-box } body { margin:0; font:15px/1.45 -apple-system,system-ui,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:20px 28px 8px } h1 { margin:0; font-size:26px; letter-spacing:-.01em } .sub { color:var(--mute); margin-top:4px }
+  .phase { margin:10px 28px 0; font-weight:600 } .phase span { display:inline-block; padding:2px 10px; border-radius:99px; background:var(--idle); margin-right:6px; color:var(--mute) }
+  .phase span.on { background:var(--ink); color:#fff }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:16px 28px }
+  section { border:1px solid var(--line); border-radius:10px; padding:14px 16px; background:#fff }
+  h2 { margin:0 0 2px; font-size:17px } .note { color:var(--mute); font-size:13px; margin-bottom:10px }
+  .tile { display:grid; grid-template-columns:22px 1fr auto; gap:8px; align-items:start; padding:9px 10px; border-radius:8px; background:var(--idle); margin-bottom:8px; transition:background .25s }
+  .dot { width:14px; height:14px; border-radius:50%; background:#cfcdc6; margin-top:3px }
+  .tile.leak { background:#fbe9e5 } .tile.leak .dot { background:var(--leak) }
+  .tile.ok { background:#e5f3ea } .tile.ok .dot { background:var(--ok) }
+  .who { font-weight:600 } .what { color:var(--mute); font-size:12.5px; word-break:break-all; font-family:ui-monospace,Menlo,monospace }
+  .count { font-variant-numeric:tabular-nums; font-weight:600 }
+  .verdict { margin-top:10px; font-weight:600 }
+  footer { padding:4px 28px 24px; color:var(--mute); font-size:13px }
+</style></head>
+<body>
+<header>
+  <h1>Submit should mean submit.</h1>
+  <div class="sub">The same synthetic newsletter page in two Chromium windows. A synthetic email is typed but <b>not submitted</b>, then submitted. Each tile is a real request received by the local Leak Lab server.</div>
+</header>
+<div class="phase" id="phase"><span id="p1">1 · Typing</span><span id="p2">2 · Typed, not submitted</span><span id="p3">3 · Submitted</span></div>
+<main>
+  <section id="left"><h2>Chromium, no protection</h2><div class="note" id="lnote"></div><div class="tiles"></div><div class="verdict"></div></section>
+  <section id="right"><h2>Chromium + Form Guard <small style="font-weight:400;color:var(--mute)">(research instrumentation)</small></h2><div class="note" id="rnote"></div><div class="tiles"></div><div class="verdict"></div></section>
+</main>
+<footer>Synthetic identifiers only. Form Guard runs locally as research instrumentation over the Chrome DevTools Protocol; it is not a DuckDuckGo feature. Unsupported transports (e.g. WebSocket frames) are not part of this demo's claim; see docs/limitations.md.</footer>
+<script>
+const q = new URLSearchParams(location.search);
+const RUNS = { [q.get('left')]: 'left', [q.get('right')]: 'right' };
+const RECEIVERS = [
+  { key: 'unknown-analytics.test', who: 'Unknown analytics company', cls: 'third party, on no blocklist' },
+  { key: 'collect.shop.test', who: "Shop's own data collector", cls: 'first-party subdomain (server-side tagging style)' },
+  { key: 'shop.test:collect', who: "Shop's same-origin collector", cls: 'same origin as the form' },
+  { key: 'connect.facebook.net', who: 'Ad pixel (Meta-style hostname)', cls: 'known tracker hostname' },
+  { key: 'shop.test:subscribe', who: 'The newsletter itself', cls: 'what the user asked for', legit: true },
+];
+for (const side of ['left', 'right']) {
+  const box = document.querySelector(`#${side} .tiles`);
+  for (const r of RECEIVERS) box.insertAdjacentHTML('beforeend', `<div class="tile" data-k="${r.key}"><div class="dot"></div><div><div class="who">${r.who}</div><div class="what">${r.cls}</div></div><div class="count">0</div></div>`);
+}
+const keyOf = (e) => e.host === 'shop.test' ? (e.path === '/subscribe' ? 'shop.test:subscribe' : 'shop.test:collect') : e.host;
+const counts = {};
+function setPhase(n) { for (let i = 1; i <= 3; i++) document.getElementById('p' + i).classList.toggle('on', i === n); }
+setPhase(1);
+const es = new EventSource('/__ll/events');
+es.onmessage = (m) => {
+  const e = JSON.parse(m.data); const side = RUNS[e.run]; if (!side) return;
+  const k = keyOf(e); const tile = document.querySelector(`#${side} .tile[data-k="${CSS.escape(k)}"]`); if (!tile) return;
+  counts[side + k] = (counts[side + k] || 0) + 1;
+  tile.querySelector('.count').textContent = counts[side + k];
+  tile.classList.add(e.kind === 'legit' ? 'ok' : 'leak');
+  tile.querySelector('.what').textContent = (e.kind === 'legit' ? 'received: ' : 'received before/without consent: ') + e.sample;
+  summarise();
+};
+function summarise() {
+  for (const side of ['left', 'right']) {
+    const leaks = document.querySelectorAll(`#${side} .tile.leak`).length;
+    const ok = document.querySelector(`#${side} .tile[data-k="shop.test:subscribe"]`).classList.contains('ok');
+    document.querySelector(`#${side} .verdict`).textContent = `${leaks} unintended receiver${leaks === 1 ? '' : 's'} got the email · newsletter signup ${ok ? 'succeeded' : 'not yet submitted'}`;
+  }
+}
+// The demo runner announces phases through the URL hash (no data involved).
+addEventListener('hashchange', () => setPhase(Number(location.hash.slice(1)) || 1));
+</script>
+</body></html>

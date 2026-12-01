@@ -1,0 +1,26 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm ci
+      - name: Unit + reference tests (matcher, policy)
+        run: npm test
+      - name: Reference vectors are reproducible from the Python generator
+        run: python3 tools/gen_reference_tests.py && git diff --exit-code reference-tests/
+      - name: Leak Lab without guard (Chrome stable on the runner)
+        run: node bench/run.ts --browser "$(which google-chrome)" --label ci-chrome --guard off --runs 2 --out .ci-results
+      - name: Leak Lab with Form Guard
+        run: node bench/run.ts --browser "$(which google-chrome)" --label ci-chrome --guard on --runs 2 --out .ci-results
+      - name: Summarise + assert
+        run: python3 bench/analyse.py .ci-results && python3 bench/assert_ci.py .ci-results
+      - name: Privacy regression (R1–R5)
+        run: node bench/privacy-regression.ts --browser "$(which google-chrome)" --out .ci-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ci-results, path: .ci-results }

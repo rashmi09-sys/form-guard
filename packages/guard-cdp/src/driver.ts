@@ -49,7 +49,7 @@ export class Driver {
     try { r = await this.cdp.send('Runtime.evaluate', { expression: expr, contextId: ctx, returnByValue: true }, s.id); }
     catch { this.worlds.delete(key); ctx = (await this.cdp.send('Page.createIsolatedWorld', { frameId, worldName: '__drv' }, s.id)).executionContextId as number; this.worlds.set(key, ctx);
       r = await this.cdp.send('Runtime.evaluate', { expression: expr, contextId: ctx, returnByValue: true }, s.id); }
-    if (r.exceptionDetails) throw new Error('driver eval failed');
+    if (r.exceptionDetails) throw new Error('driver eval failed: ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text).slice(0, 120));
     return r.result.value;
   }
 
@@ -60,12 +60,31 @@ export class Driver {
   }
 
   async click(frameKey: string | undefined, sel: string) {
-    const { x, y } = await this.center(frameKey, sel);
-    const send = (type: string) => this.cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, this.page.id);
-    await send('mouseMoved'); await send('mousePressed'); await send('mouseReleased');
+    // Input routing into out-of-process iframes is occasionally dropped in headless
+    // Chromium (observed: no click event at all). We count clicks from the driver's
+    // own isolated world and retry ONLY when the click never arrived, so a retry
+    // can never double-submit.
+    const counter = `(() => { if (!window.__drvL) { window.__drvClicks = 0; window.__drvDoc = Math.random(); addEventListener('click', () => window.__drvClicks++, true); window.__drvL = 1; } return window.__drvDoc + ':' + window.__drvClicks; })()`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { x, y, s, frameId } = await this.center(frameKey, sel);
+      const before = await this.eval(s, frameId, counter);
+      // attempt 0: through the page (as a user's click is routed); later attempts on an
+      // out-of-process iframe: directly to the iframe's own target, frame-local coordinates.
+      const direct = attempt > 0 && s.type === 'iframe';
+      const off = direct ? (await this.frameSession(frameKey)).offset : { x: 0, y: 0 };
+      const send = (type: string) => this.cdp.send('Input.dispatchMouseEvent', { type, x: x - off.x, y: y - off.y, button: 'left', clickCount: 1 }, direct ? s.id : this.page.id);
+      await send('mouseMoved'); await sleep(frameKey && frameKey !== 'main' ? 150 : 20);
+      await send('mousePressed'); await sleep(40); await send('mouseReleased');
+      await sleep(120);
+      let after: string;
+      try { after = await this.eval(s, frameId, counter); } catch { return; }      // frame gone: the click happened
+      const [docB, nB] = String(before).split(':'), [docA, nA] = String(after).split(':');
+      if (docA !== docB || Number(nA) > Number(nB)) return;                       // navigated, or click observed
+    }
+    throw new Error('click not delivered: ' + sel);
   }
 
-  async type(frameKey: string | undefined, sel: string, text: string) {
+  async type(frameKey: string | undefined, sel: string, text: string, verify = true) {
     // Out-of-process iframes take longer to receive focus; verify and retry.
     for (let attempt = 0; attempt < 4; attempt++) {
       await this.click(frameKey, sel);
@@ -77,6 +96,7 @@ export class Driver {
       if (!focused) continue;
       await this.cdp.send('Input.insertText', { text }, this.page.id);   // one input event carrying the whole value
       await sleep(50);
+      if (!verify) return;     // the page may legitimately change the value (e.g. a tracker clearing the field)
       if (await this.eval(s, frameId, `document.querySelector(${JSON.stringify(sel)}).value === ${JSON.stringify(text)}`)) return;
     }
     throw new Error('typing failed: ' + sel);

@@ -156,7 +156,7 @@ function ensureCert(dir: string) {
 export const HOSTS = ['shop.test', 'collect.shop.test', 'cdn.unknown-analytics.test', 'unknown-analytics.test', 'ads.unknown-analytics.test',
   'ws.unknown-analytics.test', 'connect.facebook.net', 'pay.vendor.test', 'forms.vendor.test', 'idp.test', 'partner.test', 'lab.test'];
 
-export async function startServer(opts: { port?: number; wsPort?: number; certDir?: string } = {}) {
+export async function startServer(opts: { port?: number; wsPort?: number; certDir?: string; resultsDir?: string } = {}) {
   const port = opts.port ?? 8443, wsPort = opts.wsPort ?? 8444;
   const tls = ensureCert(opts.certDir ?? path.join(ROOT, '..', '..', '.tmp', 'certs'));
 
@@ -173,8 +173,22 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
     if (host === 'lab.test') {
       if (p === '/__ll/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }); sse.add(res); req.on('close', () => sse.delete(res)); return; }
       if (p.startsWith('/__ll/result/')) { const r = runs.get(p.split('/').pop()!); return r ? send(200, 'application/json', JSON.stringify({ run: r.id, scenario: r.scenario.id, results: results(r) })) : send(404, 'text/plain', 'no run'); }
-      if (p === '/__ll/run' && req.method === 'POST') { const { scenario } = JSON.parse(body || '{}'); const r = createRun(scenario); return send(200, 'application/json', JSON.stringify({ run: r.id, url: runUrl(r), ids: r.ids })); }
-      if (p === '/' || p === '/manual') return send(200, 'text/html', fs.readFileSync(path.join(STATIC, 'manual.html')));
+      if (p === '/__ll/run' && req.method === 'POST') { const { scenario } = JSON.parse(body || '{}'); const r = createRun(scenario); return send(200, 'application/json', JSON.stringify({ run: r.id, url: runUrl(r), ids: r.ids, steps: r.scenario.steps, title: r.scenario.title })); }
+      if (p === '/__ll/record' && req.method === 'POST') {
+        // Manual protocol: append one run in the same row format as bench/run.ts.
+        const { run: id, label } = JSON.parse(body || '{}'); const r = runs.get(id);
+        if (!r || !/^[\w.+-]{3,80}$/.test(label ?? '')) return send(400, 'application/json', JSON.stringify({ error: 'bad run or label' }));
+        const dir = opts.resultsDir ?? path.join(ROOT, '..', '..', 'results', `${new Date().toISOString().slice(0, 10)}-manual`);
+        fs.mkdirSync(dir, { recursive: true });
+        const file = path.join(dir, `${label}-guard-off.jsonl`);
+        const prev = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(l => l.includes(`"scenario":"${r.scenario.id}"`)).length : 0;
+        const row = { scenario: r.scenario.id, run: prev, label, guard: false, browser: label, manual: true, ms: Date.now() - r.created, error: null, results: results(r) };
+        fs.appendFileSync(file, JSON.stringify(row) + '\n');
+        for (const x of r.raw) fs.appendFileSync(path.join(dir, `${label}-guard-off.raw-arrivals.jsonl`), JSON.stringify({ scenario: r.scenario.id, run: prev, ...x }) + '\n');
+        return send(200, 'application/json', JSON.stringify({ results: results(r), file: path.relative(path.join(ROOT, '..', '..'), file) }));
+      }
+      if (p === '/dashboard') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(STATIC, 'dashboard.html')));
+      if (p === '/' || p === '/manual') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(STATIC, 'manual.html')));
       return send(404, 'text/plain', 'not found');
     }
     // --- pages and static ---
@@ -183,6 +197,14 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
     if (host === 'shop.test' && p.startsWith('/s/')) { const r = runs.get(p.slice(3)); return r ? send(200, 'text/html; charset=utf-8', renderPage(r, 'main')) : send(404, 'text/plain', 'no run'); }
     if (p.startsWith('/f/')) { const [, , id, key] = p.split('/'); const r = runs.get(id); return r ? send(200, 'text/html; charset=utf-8', renderPage(r, key)) : send(404, 'text/plain', 'no run'); }
     if (p === '/favicon.ico') return send(204, 'text/plain');
+    if (host === 'shop.test' && p === '/perf-heavy') {
+      // Performance page: 100 images + 20 scripts across 4 hosts, one email field.
+      const hosts = ['shop.test', 'collect.shop.test', 'cdn.unknown-analytics.test', 'unknown-analytics.test'];
+      const imgs = Array.from({ length: 100 }, (_, i) => `<img width="1" height="1" src="https://${hosts[i % 4]}/asset/i${i}.gif">`).join('');
+      const scripts = Array.from({ length: 20 }, (_, i) => `<script src="https://${hosts[i % 4]}/asset/s${i}.js"></script>`).join('');
+      return send(200, 'text/html; charset=utf-8', `<!doctype html><title>perf</title><form id="f"><input id="email" type="email"></form>${imgs}${scripts}`);
+    }
+    if (p.startsWith('/asset/')) return send(200, p.endsWith('.js') ? 'text/javascript' : 'image/gif', p.endsWith('.js') ? '/* perf */' : Buffer.from('R0lGODlhAQABAAAAACw=', 'base64'));
     // --- receivers ---
     const tok = p.startsWith('/r/') ? p.split('/')[2] : new URLSearchParams(url.split('?')[1] ?? '').get('t');
     const run = tok ? tokenIndex.get(tok) : undefined;
@@ -217,6 +239,7 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const s = await startServer();
+  const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+  const s = await startServer({ port: Number(arg('--port') ?? 8443), wsPort: Number(arg('--ws-port') ?? 8444), resultsDir: arg('--results') ? path.resolve(arg('--results')!) : undefined });
   console.log(`Leak Lab listening on 127.0.0.1:${s.port} (WS ${s.wsPort}). Map these hosts to 127.0.0.1: ${HOSTS.join(' ')}`);
 }
