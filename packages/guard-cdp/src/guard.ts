@@ -168,6 +168,10 @@ export class Guard {
       else if (Array.isArray(req.postDataEntries) && req.postDataEntries.some((x: any) => x.bytes)) {
         body = req.postDataEntries.map((x: any) => x.bytes ? Buffer.from(x.bytes, 'base64').toString('utf8') : '').join(''); bodyStatus = 'entries';
       } else if (req.hasPostData) bodyStatus = 'uninspectable';
+      // A6 finding: for some bodies (e.g. sendBeacon(Blob)) Chromium's CDP reports
+      // neither postData nor hasPostData. A POST/PUT/PATCH with no visible body is
+      // therefore treated as uninspectable rather than as empty.
+      else if (['POST', 'PUT', 'PATCH'].includes(req.method) && p.resourceType !== 'Document') bodyStatus = 'uninspectable';
 
       await this.pull(s.tab);
       const entries = [...t.entries.values()];

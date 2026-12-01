@@ -168,6 +168,7 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
     const send = (code: number, type: string, data: string | Buffer = '', extra: Record<string, string> = {}) => {
       res.writeHead(code, { 'content-type': type, 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...extra }); res.end(data);
     };
+    if (req.method === 'OPTIONS') return send(204, 'text/plain', '', { 'access-control-allow-methods': 'GET,POST,PUT', 'access-control-allow-headers': '*', 'access-control-max-age': '600' });
     // --- control plane (lab.test) ---
     if (host === 'lab.test') {
       if (p === '/__ll/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }); sse.add(res); req.on('close', () => sse.delete(res)); return; }

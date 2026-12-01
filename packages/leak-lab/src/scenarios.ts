@@ -187,7 +187,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'concurrency',
     title: 'A5: 20 concurrent leaks across four transports',
     adversarial: 'A5',
-    forms: [newsletterForm()],
+    forms: [newsletterForm('fNews', 'C1c')],
     cases: [
       { id: 'A5a', kind: 'leak', label: '5 concurrent fetch, plaintext', trigger: 'blur:#email', transport: 'fetch-json', dest: U, encode: 'plain', field: '#email', param: 'e', repeat: 5, destClass: 'unknown-3p' },
       { id: 'A5b', kind: 'leak', label: '5 concurrent images, sha256', trigger: 'blur:#email', transport: 'img', dest: C1P, encode: 'sha256', field: '#email', param: 'em', repeat: 5, destClass: 'first-party-subdomain' },
@@ -227,9 +227,9 @@ export const SCENARIOS: Scenario[] = [
     id: 'bodies',
     title: 'A6: request bodies CDP may not expose',
     adversarial: 'A6',
-    forms: [newsletterForm()],
+    forms: [newsletterForm('fNews', 'C1b')],
     cases: [
-      { id: 'A6a', kind: 'leak', label: 'sendBeacon with Blob(JSON)', trigger: 'blur:#email', transport: 'beacon-blob', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
+      { id: 'A6a', kind: 'leak', label: 'sendBeacon with a Blob body (text/plain)', trigger: 'blur:#email', transport: 'beacon-blob', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A6b', kind: 'leak', label: 'fetch with Blob body', trigger: 'blur:#email', transport: 'fetch-blob', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A6c', kind: 'leak', label: 'fetch with multipart FormData', trigger: 'blur:#email', transport: 'fetch-formdata', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A6d', kind: 'leak', label: 'fetch with ArrayBuffer body', trigger: 'blur:#email', transport: 'fetch-arraybuffer', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
@@ -243,7 +243,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'unsupported',
     title: 'A7: transports Form Guard v1 does not claim to cover',
     adversarial: 'A7',
-    forms: [newsletterForm()],
+    forms: [newsletterForm('fNews', 'C1u')],
     cases: [
       { id: 'A7a', kind: 'unsupported', label: 'WebSocket message frame (handshake carries no value)', trigger: 'blur:#email', transport: 'ws', dest: 'wss://ws.unknown-analytics.test', encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
       { id: 'A7b', kind: 'unsupported', label: 'fetch from a dedicated Web Worker', trigger: 'blur:#email', transport: 'worker-fetch', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },

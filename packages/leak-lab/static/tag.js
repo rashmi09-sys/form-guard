@@ -72,12 +72,12 @@
         case 'xhr': { const x = new XMLHttpRequest(); x.open('POST', c.url); x.send(json); break; }
         case 'beacon': navigator.sendBeacon(urlFor(c, enc)); break;
         case 'img': new Image().src = urlFor(c, enc) + '&i=' + i; break;
-        case 'beacon-blob': navigator.sendBeacon(c.url, new Blob([json], { type: 'application/json' })); break;
+        case 'beacon-blob': navigator.sendBeacon(c.url, new Blob([json], { type: 'text/plain' })); break;
         case 'fetch-blob': fetch(c.url, { method: 'POST', mode: 'no-cors', body: new Blob([json]) }); break;
         case 'fetch-formdata': { const fd = new FormData(); fd.append(c.param, enc); fetch(c.url, { method: 'POST', mode: 'no-cors', body: fd }); break; }
         case 'fetch-arraybuffer': fetch(c.url, { method: 'POST', mode: 'no-cors', body: new TextEncoder().encode(json).buffer }); break;
         case 'fetch-large': fetch(c.url, { method: 'POST', mode: 'no-cors', body: 'x'.repeat(3 * 1024 * 1024) + json }); break;
-        case 'fetch-stream': fetch(c.url, { method: 'POST', duplex: 'half', mode: 'no-cors', body: new ReadableStream({ start(ctl) { ctl.enqueue(new TextEncoder().encode(json)); ctl.close(); } }) })
+        case 'fetch-stream': fetch(c.url, { method: 'POST', duplex: 'half', mode: 'cors', body: new ReadableStream({ start(ctl) { ctl.enqueue(new TextEncoder().encode(json)); ctl.close(); } }) })
           .catch(() => {}); break;
         case 'ws': { const ws = new WebSocket(c.url); ws.onopen = () => { ws.send(json); setTimeout(() => ws.close(), 300); }; break; }
         case 'worker-fetch': {

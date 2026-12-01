@@ -31,7 +31,7 @@ export class Driver {
     const r = await this.eval(this.page, this.page.mainFrameId!, `(() => { const f = document.querySelector('iframe[data-key="${frameKey}"]'); const b = f.getBoundingClientRect(); return { x: b.x + f.clientLeft, y: b.y + f.clientTop, src: f.src }; })()`);
     const o = new URL(r.src).origin;
     for (let i = 0; i < 50; i++) {
-      const s = this.sessions.tabSessions(this.page.tab).find(x => x.type === 'iframe' && x.url.startsWith(o));
+      const s = this.sessions.tabSessions(this.page.tab).find(x => x.type === 'iframe' && (this.sessions.frameUrl(x, x.mainFrameId).startsWith(o) || x.url.startsWith(o)));
       if (s) return { s, frameId: s.mainFrameId!, offset: { x: r.x, y: r.y } };
       // same-process iframe (no OOPIF): find the frame inside the page session
       for (const [fid, f] of this.page.frames) if (f.parentId && f.url.startsWith(o)) return { s: this.page, frameId: fid, offset: { x: r.x, y: r.y } };
@@ -66,9 +66,20 @@ export class Driver {
   }
 
   async type(frameKey: string | undefined, sel: string, text: string) {
-    await this.click(frameKey, sel);
-    await sleep(50);
-    await this.cdp.send('Input.insertText', { text }, this.page.id);   // one input event carrying the whole value
+    // Out-of-process iframes take longer to receive focus; verify and retry.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await this.click(frameKey, sel);
+      await sleep(frameKey && frameKey !== 'main' ? 300 : 50);
+      const { s, frameId } = await this.frameSession(frameKey);
+      let focused = await this.eval(s, frameId, `document.activeElement === document.querySelector(${JSON.stringify(sel)})`);
+      if (!focused) { await this.eval(s, frameId, `document.querySelector(${JSON.stringify(sel)}).focus()`); await sleep(200);
+        focused = await this.eval(s, frameId, `document.activeElement === document.querySelector(${JSON.stringify(sel)}) && document.hasFocus()`); }
+      if (!focused) continue;
+      await this.cdp.send('Input.insertText', { text }, this.page.id);   // one input event carrying the whole value
+      await sleep(50);
+      if (await this.eval(s, frameId, `document.querySelector(${JSON.stringify(sel)}).value === ${JSON.stringify(text)}`)) return;
+    }
+    throw new Error('typing failed: ' + sel);
   }
 
   async blur(frameKey: string | undefined, sel: string) {
