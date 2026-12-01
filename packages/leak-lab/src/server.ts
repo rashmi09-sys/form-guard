@@ -94,7 +94,7 @@ function renderPage(run: Run, frameKey: string): string {
   const tok = (id?: string) => (id ? run.caseToToken.get(id) : undefined);
   const action = (f: typeof forms[number]) => tok(f.legitCase) ? `${f.action}?t=${tok(f.legitCase)}` : f.action;
   const cases = s.cases.filter(c => c.transport && c.trigger !== undefined || c.transport === 'postmessage-to-frame')
-    .map(c => ({ id: c.id, frame: c.frame, trigger: c.trigger, transport: c.transport, encode: c.encode, field: c.field, param: c.param, repeat: c.repeat, dest: c.dest, url: caseUrl(c, s, tok(c.id)!) }));   // no kind/label in the page
+    .map(c => ({ id: c.id, frame: c.frame, trigger: c.trigger, transport: c.transport, encode: c.encode, field: c.field, param: c.param, repeat: c.repeat, delayMs: c.delayMs, dest: c.dest, url: caseUrl(c, s, tok(c.id)!) }));   // no kind/label in the page
   const cfg = {
     frame: frameKey,
     cases,

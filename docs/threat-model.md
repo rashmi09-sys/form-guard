@@ -18,7 +18,8 @@
 ## Properties claimed for the prototype, and how each is tested
 
 1. A request carrying a recognised variant of a protected value is blocked, unless it is the bound submission (FC1), a frame-owner request (FC2) or a configured functional endpoint (FC3). Tested by Leak Lab S1–S8, A1–A6, plus policy unit tests.
-2. A trusted, user-activated submit releases **one** request matching the form's action, frame, method/type and data. Tested by A1a/b, A5x, the `repeat` scenario and policy unit tests.
+2. A trusted, user-activated submit releases the form's own plaintext data to **one recipient** (the form action's origin and path), from the form's frame, for 5 s. It doesn't release hashed copies, other forms' values, other origins or late replays. Tested by A1a/b/d, A3, A5y, the `repeat` scenario and policy unit tests.
+4. A trusted click on a link may take the top-level frame to exactly that link's URL with plaintext values (P6). Script navigations are blocked. Tested by C9 and A8b; residual A8a measured.
 3. Form Guard stores no protected value outside memory, sends nothing, and logs no values. Tested by privacy regression R1–R5.
 
 ## Explicit non-guarantees

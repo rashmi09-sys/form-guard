@@ -33,13 +33,19 @@ Form Guard is three independent parts. The measurement never uses the protection
    - exception list;
    - no protected values → allow;
    - scan with the matcher → no match → allow, unless the body was uninspectable (then block in enforce mode);
-   - **FC1 bound submission**: an authorisation armed by a *trusted* submit event with user activation. It is consumed by exactly one request that (a) has the same origin and path as the form action, (b) comes from the form's frame, (c) is a `Document` navigation with the form's method, or a fetch/XHR, (d) carries only that form's values, and (e) carries every current value of the form in plaintext. A tracker request to another destination does not consume it (A1). A hashed copy can't use it.
+   - **FC1 bound recipient.** A *trusted* submit event with user activation authorises one **recipient**, the origin and path of the form action, to receive **that form's data in plaintext**, from the form's frame, for 5 s. Duplicates to the same recipient are allowed, because they add no new recipient; this resolves the same-endpoint race (A1c). Still blocked: hashed copies, any other form's values, the same path on another origin (A1d), and requests after the window (A5y).
+   - **P6 user navigation:** a trusted, user-activated click on a link may take the *top-level* frame to exactly that link's URL, with values in plaintext (e.g. SSO `login_hint`). The link's final href is captured in the bubble phase, after the site's own handler. Not for subframes, hashed values or script navigations (A8b). Residual: a script that rewrites the link before the click (A8a).
    - redirect hops of an allowed submission are allowed only within the same site (A5);
    - **FC2**: a *subframe* sending values typed in that same subframe to its own origin;
    - **FC3**: configured endpoint `{site, method, pathPattern, kinds, plaintext}`;
    - otherwise block: `P1_PRE_SUBMIT`, or `P2_POST_SUBMIT_UNBOUND` once the form was submitted.
 6. `Fetch.failRequest(BlockedByClient)` or `Fetch.continueRequest`. If the decision code throws, the request is blocked if the tab holds protected values.
-7. Log line (value-free schema): time, tab id prefix, frame host, destination host, resource type, method, decision, rule, body status, and per match `{kind, transform, location, decodedLayer}`.
+7. Timing: each decision records total pause time, pull time and decision time, in memory only, for the performance harness.
+8. Log line (value-free schema): time, tab id prefix, frame host, destination host, resource type, method, decision, rule, body status, and per match `{kind, transform, location, decodedLayer}`.
+
+## Matcher
+
+`packages/matcher` builds the published variant set per value. Its indexed scanner extracts candidate tokens in linear passes: email candidates from each `@`, base64 and hex runs over a byte view, and phone-shaped digit runs. It looks each candidate up in hash indexes with length filters. Decoding layers: as sent; URL-decoded up to twice; base64-decoded tokens, themselves URL-decoded (bounded to 10 texts per request part). It reports **every** match. The slower substring scanner is kept as `scanReference`, and a differential fuzz test checks the indexed scanner never misses what the reference finds.
 
 ## What is research instrumentation, and what would production be
 

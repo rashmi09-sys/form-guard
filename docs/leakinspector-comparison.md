@@ -22,8 +22,8 @@ Source read: <https://github.com/leaky-forms/leak-inspector>, commit `d013ab7` (
 | --- | --- | --- |
 | First-party collectors (same origin, subdomain) | Never inspected | Inspected; no origin is trusted by default (cases S2, S3, A3b, A5d) |
 | Unknown third parties | Only with a manual toggle | Default (S1, S5, A5) |
-| Submission semantics | None | One-request authorisation from a trusted, user-activated submit; it can't be consumed by other destinations (A1a/b) or by hashed copies |
-| Post-submit disclosures | Not distinguished | Blocked unless they are the bound submission (S7, A5x) |
+| Submission semantics | None | A trusted, user-activated submit authorises one recipient (form action origin+path) to receive that form's plaintext data for 5 s; other destinations (A1a/b/d), hashed copies, other forms' values and late replays (A5y) stay blocked |
+| Post-submit disclosures | Not distinguished | Blocked unless they go to the bound recipient (S7, A5y) |
 | Multiple forms | Not distinguished | An authorisation releases only its own form's values (A3) |
 | Cross-origin iframes | Not handled specifically | Per-frame value ownership; FC2 frame-owner rule; parent values smuggled into a frame are blocked (A4b) |
 | Same-tick exfiltration | Not addressed | Pull at decision time plus push history (A2a/b) |
@@ -36,5 +36,5 @@ Source read: <https://github.com/leaky-forms/leak-inspector>, commit `d013ab7` (
 
 ## What Form Guard does *not* add
 
-- No new detection primitive: substring matching of encodings and hashes is the same family of technique.
+- No new detection primitive: matching known encodings and hashes of typed values is the same family of technique (the indexed scanner is an implementation improvement, not a new idea).
 - No production deployment, and no measurement on real websites.
