@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, type Authorization, type Config, type Entry, type Req } from '../src/policy.ts';
+import { decide, type Authorization, type Config, type Entry, type Req, type UserNavigation } from '../src/policy.ts';
 import { protect } from '../../matcher/src/index.ts';
 import { createHash } from 'node:crypto';
 const sha256 = (v: string) => createHash('sha256').update(v.trim().toLowerCase()).digest('hex');
@@ -19,12 +19,45 @@ test('same-origin request is NOT trusted: hashed email to the form action origin
   assert.equal(d.decision, 'block'); assert.equal(d.rule, 'P1_PRE_SUBMIT');
 });
 
-test('bound submission is allowed exactly once', () => {
+test('bound submission: allowed, and duplicates to the SAME recipient within the window are allowed', () => {
   const a = auth();
   const r = req({ url: 'https://shop.test/subscribe?t=1', method: 'POST', resourceType: 'Document', body, bodyStatus: 'inline' });
   assert.equal(decide(r, [entry('k1', EMAIL)], [a], cfg, 2000).rule, 'FC1_BOUND_SUBMISSION');
-  const second = decide(r, [entry('k1', EMAIL)], [a], cfg, 2100);
-  assert.equal(second.decision, 'block'); assert.equal(second.rule, 'P2_POST_SUBMIT_UNBOUND');
+  const dup = decide(req({ url: 'https://shop.test/subscribe?t=2', method: 'POST', resourceType: 'Fetch', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [a], cfg, 2100);
+  assert.equal(dup.rule, 'FC1_DUPLICATE_SAME_RECIPIENT');
+});
+
+test('bound recipient: same path on a DIFFERENT origin is blocked', () => {
+  const d = decide(req({ url: 'https://collect.shop.test/subscribe', method: 'POST', resourceType: 'Fetch', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [auth()], cfg, 2000);
+  assert.equal(d.decision, 'block'); assert.equal(d.rule, 'P2_POST_SUBMIT_UNBOUND');
+});
+
+test('bound recipient: a request after the window is blocked even to the same recipient', () => {
+  const a = auth();
+  decide(req({ url: 'https://shop.test/subscribe?t=1', method: 'POST', resourceType: 'Document', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [a], cfg, 2000);
+  const late = decide(req({ url: 'https://shop.test/subscribe?t=1', method: 'POST', resourceType: 'Fetch', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [a], cfg, 1000 + 5001);
+  assert.equal(late.decision, 'block');
+});
+
+test('bound recipient: a request with plaintext AND a hashed copy is blocked', () => {
+  const d = decide(req({ url: 'https://shop.test/subscribe?em=' + sha256(EMAIL), method: 'POST', resourceType: 'Fetch', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [auth()], cfg, 2000);
+  assert.equal(d.decision, 'block');
+});
+
+const nav = (o: Partial<UserNavigation> = {}): UserNavigation => ({ id: 'n1', href: 'https://idp.test/authorize?login_hint=' + encodeURIComponent(EMAIL), frameOrigin: 'https://shop.test', armedAt: 1000, consumed: false, ...o });
+test('P6: user-clicked top-level navigation to exactly the link URL, plaintext, is allowed once', () => {
+  const n = nav();
+  const r = req({ url: 'https://idp.test/authorize?login_hint=' + encodeURIComponent(EMAIL), resourceType: 'Document' });
+  assert.equal(decide(r, [entry('k1', EMAIL)], [], cfg, 2000, [n]).rule, 'P6_USER_NAVIGATION');
+  assert.equal(decide(r, [entry('k1', EMAIL)], [], cfg, 2100, [n]).decision, 'block');
+});
+test('P6: not for subframes, hashed values, other URLs, non-Document requests, or when disabled', () => {
+  const url = 'https://idp.test/authorize?login_hint=' + encodeURIComponent(EMAIL);
+  assert.equal(decide(req({ url, resourceType: 'Document', isSubframe: true }), [entry('k1', EMAIL)], [], cfg, 2000, [nav()]).decision, 'block');
+  assert.equal(decide(req({ url: 'https://idp.test/authorize?h=' + sha256(EMAIL), resourceType: 'Document' }), [entry('k1', EMAIL)], [], cfg, 2000, [nav({ href: 'https://idp.test/authorize?h=' + sha256(EMAIL) })]).decision, 'block');
+  assert.equal(decide(req({ url: url + '&x=1', resourceType: 'Document' }), [entry('k1', EMAIL)], [], cfg, 2000, [nav()]).decision, 'block');
+  assert.equal(decide(req({ url, resourceType: 'Image' }), [entry('k1', EMAIL)], [], cfg, 2000, [nav()]).decision, 'block');
+  assert.equal(decide(req({ url, resourceType: 'Document' }), [entry('k1', EMAIL)], [], { ...cfg, allowUserNavigation: false }, 2000, [nav()]).decision, 'block');
 });
 
 test('submission authorisation is not consumed by a request to a different destination', () => {
@@ -47,7 +80,7 @@ test('authorisation for form A does not release form B values', () => {
   assert.equal(d.decision, 'block');
 });
 
-test('authorisation expires after the submission window', () => {
+test('authorisation expires after the submission window (first request)', () => {
   const d = decide(req({ url: 'https://shop.test/subscribe?t=1', method: 'POST', resourceType: 'Document', body, bodyStatus: 'inline' }), [entry('k1', EMAIL)], [auth()], cfg, 1000 + 5001);
   assert.equal(d.decision, 'block');
 });

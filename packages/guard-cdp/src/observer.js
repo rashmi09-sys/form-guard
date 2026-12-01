@@ -42,5 +42,18 @@
     };
     pendingSubmits.push(s); report(s);
   }, true);
-  globalThis.__fgSnapshot = () => JSON.stringify({ fields: fieldsOf(document), submits: pendingSubmits.slice() });
+  // P6: trusted, user-activated clicks on links. The href is read again at pull
+  // time because sites legitimately set it during their own click handler.
+  const navs = []; let navSeq = 0;
+  addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    const n = { seq: ++navSeq, t: Date.now(), el: a, activation: navigator.userActivation ? navigator.userActivation.isActive : null };
+    navs.push(n); report({ t: 'nav', seq: n.seq, href: a.href, activation: n.activation });
+  }, true);
+  globalThis.__fgSnapshot = () => JSON.stringify({
+    fields: fieldsOf(document), submits: pendingSubmits.slice(),
+    navs: navs.filter((n) => Date.now() - n.t < 5000).map((n) => ({ seq: n.seq, href: n.el.href, activation: n.activation })),
+  });
 })();

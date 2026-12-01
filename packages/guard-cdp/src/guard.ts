@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { protect } from '../../matcher/src/index.ts';
-import { decide, type Authorization, type Config, type Entry, type Req } from './policy.ts';
+import { decide, type Authorization, type Config, type Entry, type Req, type UserNavigation } from './policy.ts';
 import type { Sessions, Session } from './sessions.ts';
 import type { CDP } from './cdp.ts';
 
@@ -27,7 +27,7 @@ export interface GuardEvent {
 }
 export interface Coverage { target: string; fetchInterception: 'enabled' | 'unavailable' }
 
-interface TabState { entries: Map<string, Entry & { expires?: number }>; auths: Authorization[]; submitSeen: Set<string>; allowedChains: Map<string, string> }
+interface TabState { entries: Map<string, Entry & { expires?: number }>; auths: Authorization[]; submitSeen: Set<string>; allowedChains: Map<string, string>; navs: Map<string, UserNavigation> }
 
 export const DEFAULT_CONFIG: Config = { mode: 'enforce', submissionWindowMs: 5000, uninspectableBody: 'block', exceptions: [], functionalControls: [] };
 
@@ -64,7 +64,7 @@ export class Guard {
 
   private tab(id: string): TabState {
     let t = this.tabs.get(id);
-    if (!t) { t = { entries: new Map(), auths: [], submitSeen: new Set(), allowedChains: new Map() }; this.tabs.set(id, t); }
+    if (!t) { t = { entries: new Map(), auths: [], submitSeen: new Set(), allowedChains: new Map(), navs: new Map() }; this.tabs.set(id, t); }
     return t;
   }
 
@@ -112,11 +112,20 @@ export class Guard {
     t.auths.push({ id: dedupe, frameOrigin: this.frameOriginOf(s), formKey, action: sub.action, method: sub.method, fieldKeys, currentKeys, armedAt: Date.now(), consumed: false });
   }
 
+  private addNav(s: Session, n: any) {
+    if (n.activation === false) return;                            // only user-activated clicks
+    const t = this.tab(s.tab); const id = `${s.targetId}|${n.seq}`;
+    const ex = t.navs.get(id);
+    if (ex) { ex.href = n.href; return; }                          // pull refreshes the href
+    t.navs.set(id, { id, href: n.href, frameOrigin: this.frameOriginOf(s), armedAt: Date.now(), consumed: false });
+  }
+
   private onReport(s: Session, p: any) {
     try {
       const m = JSON.parse(p.payload);
       if (m.t === 'value') this.addValue(s, m);
       else if (m.t === 'submit') this.addSubmit(s, m);
+      else if (m.t === 'nav') this.addNav(s, m);
     } catch (e) { this.err('REPORT_PARSE', e); }
   }
 
@@ -147,6 +156,7 @@ export class Guard {
         const snap = JSON.parse(v);
         for (const f of snap.fields) this.addValue(x, f);
         for (const sub of snap.submits) this.addSubmit(x, sub);
+        for (const n of snap.navs ?? []) this.addNav(x, n);
       } catch (e) { this.err('PULL', e); }
     }));
   }
@@ -190,7 +200,7 @@ export class Guard {
           : decide(r, entries, [], this.cfg, Date.now());
         if (!sameSite && d.rule.startsWith('P1')) d.rule = 'P2_REDIRECT_CROSS_SITE';
       } else {
-        d = decide(r, entries, t.auths, this.cfg, Date.now());
+        d = decide(r, entries, t.auths, this.cfg, Date.now(), [...t.navs.values()]);
         if (d.rule === 'FC1_BOUND_SUBMISSION' && chainKey) t.allowedChains.set(chainKey, site(host(req.url)));
       }
       block = d.decision === 'block';

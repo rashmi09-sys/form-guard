@@ -19,6 +19,10 @@ table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff} td,t
 <p class=lede>Your browser should protect what you type, not just where you browse. Form Guard is a research prototype that blocks requests carrying an email or phone number you typed, before (or beyond) the submission you actually made. That holds for unknown trackers and for the site's own collectors, in plain, hashed or encoded form.</p>
 <div class=banner><b>This page shows recorded results. It does not run any protection.</b> Every number and every event below was recorded by the Leak Lab receivers in real runs (Chrome/158.0.8127.88, commit <code>dbef688+dirty</code>, 2026-12-01). Live enforcement runs locally: <code>npm run demo</code>. Form Guard is independent research, not a DuckDuckGo product.</div>
 
+<h2>The live demo (screenshot of a real local run)</h2>
+<p>Run locally with <code>npm run demo</code>: three Chromium windows, the same synthetic page, real blocking. Every tile is a request the local Leak Lab server actually received.</p>
+<img src="demo-screenshot.jpg" alt="Live demo: without protection 4 unintended receivers got the email; with Form Guard 0, and the signup still succeeded" style="width:100%;border:1px solid #e2e1dc;border-radius:10px">
+
 <h2>One typed email, replayed from a real run</h2>
 <p>A synthetic newsletter page. The user types <code>DDG.Synthetic+…@Example.test</code>, leaves the field, waits, then presses Subscribe. These are the requests that actually arrived, in their recorded order.</p>
 <button id=play>▶ Replay recorded run</button>

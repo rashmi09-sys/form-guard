@@ -107,6 +107,8 @@
     }
     if ((c.frame || 'main') !== FRAME || !c.trigger) continue;
     const [ev, sel] = c.trigger.split(':');
+    if (ev === 'blur' && c.transport === 'script-nav') { field(sel).addEventListener('blur', () => { const v = field(c.field).value; setTimeout(() => { location.href = urlFor(c, v); }, 300); }); continue; }
+    if (ev === 'mousedown' && c.transport === 'link-hijack') { field(sel).addEventListener('mousedown', () => { field(sel).href = urlFor(c, field(c.field).value); }, true); continue; }
     if (ev === 'blur') field(sel).addEventListener('blur', () => send(c, field(c.field).value));
     if (ev === 'input') {
       field(sel).addEventListener('input', () => {
@@ -119,7 +121,7 @@
     if (ev === 'submit') {
       field(sel).addEventListener('submit', () => {
         const v = field(c.field).value;
-        if (c.dest === 'ACTION-REPLAY') setTimeout(() => send(c, v), 1000);
+        if (c.dest === 'ACTION-REPLAY') setTimeout(() => send(c, v), c.delayMs || 1000);
         else send(c, v);
       });
     }

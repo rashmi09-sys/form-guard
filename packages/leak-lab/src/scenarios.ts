@@ -17,7 +17,7 @@ export type CaseKind = 'leak' | 'legit' | 'unsupported' | 'residual' | 'policy';
 export type Encode = 'plain' | 'lower' | 'sha256' | 'sha1' | 'md5' | 'b64' | 'digits' | 'e164-sha256' | 'hmac-sha256';
 export type Transport = 'fetch-json' | 'fetch-keepalive' | 'xhr' | 'beacon' | 'img' | 'img-sync'
   | 'beacon-blob' | 'fetch-blob' | 'fetch-formdata' | 'fetch-arraybuffer' | 'fetch-large' | 'fetch-stream'
-  | 'ws' | 'worker-fetch' | 'copy-clear-send' | 'postmessage-to-frame';
+  | 'ws' | 'worker-fetch' | 'copy-clear-send' | 'postmessage-to-frame' | 'script-nav' | 'link-hijack';
 
 export interface Case {
   id: string;
@@ -31,6 +31,7 @@ export interface Case {
   field?: string;              // CSS selector of source field (in `frame`)
   param?: string;              // query/body key name used by the leak
   repeat?: number;             // for concurrency
+  delayMs?: number;            // for replays
   destClass?: 'unknown-3p' | 'first-party-subdomain' | 'same-origin' | 'known-tracker' | 'frame-own-origin' | 'cross-site-redirect' | 'form-action';
 }
 
@@ -110,17 +111,18 @@ export const SCENARIOS: Scenario[] = [
     cases: [
       { id: 'A1a', kind: 'leak', label: 'tracker submit-listener registered BEFORE site handler: plaintext → first-party collector', trigger: 'submit:#fNews', transport: 'fetch-json', dest: C1P, encode: 'plain', field: '#email', param: 'e', destClass: 'first-party-subdomain' },
       { id: 'A1b', kind: 'leak', label: 'tracker submit-listener: sha256 → unknown third party', trigger: 'submit:#fNews', transport: 'fetch-json', dest: U, encode: 'sha256', field: '#email', param: 'em', destClass: 'unknown-3p' },
+      { id: 'A1d', kind: 'leak', label: 'tracker copies the form data in plaintext to the SAME PATH on another origin (collect.shop.test/api/subscribe)', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'https://collect.shop.test/api/subscribe', encode: 'plain', field: '#email', param: 'email', destClass: 'first-party-subdomain' },
       { id: 'C2', kind: 'legit', label: 'site fetch() to the form action after preventDefault', destClass: 'form-action' },
     ],
     steps: typeBlurSubmit(),
   },
   {
     id: 'race-same-endpoint',
-    title: 'A1 (residual): tracker duplicates the submission to the form action itself, before the site does',
+    title: 'A1: tracker duplicates the submission to the form action itself, before the site does',
     adversarial: 'A1',
     forms: [newsletterForm('fNews', 'C2s', true, `${SHOP}/api/subscribe`)],
     cases: [
-      { id: 'A1c', kind: 'residual', label: 'tracker sends urlencoded plaintext to the SAME action URL first (can consume the one-request authorisation)', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'ACTION', encode: 'plain', field: '#email', param: 'email', destClass: 'form-action' },
+      { id: 'A1c', kind: 'policy', label: 'tracker sends the form data in plaintext to the SAME action URL first (FC1: same recipient, same data → allowed as a duplicate)', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'ACTION', encode: 'plain', field: '#email', param: 'email', destClass: 'form-action' },
       { id: 'C2s', kind: 'legit', label: 'site fetch() to the form action', destClass: 'form-action' },
     ],
     steps: typeBlurSubmit(),
@@ -215,12 +217,13 @@ export const SCENARIOS: Scenario[] = [
     forms: [newsletterForm('fNews', 'C6', true, `${SHOP}/api/subscribe`)],
     cases: [
       { id: 'C6', kind: 'legit', label: 'two user submissions → two deliveries expected', destClass: 'form-action' },
-      { id: 'A5x', kind: 'leak', label: 'script replays the submission request 1 s later without a user gesture', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'ACTION-REPLAY', encode: 'plain', field: '#email', param: 'email', destClass: 'form-action' },
+      { id: 'A5x', kind: 'policy', label: 'script replays the submission 1 s later to the SAME recipient (FC1 window: no new recipient → allowed)', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'ACTION-REPLAY', encode: 'plain', field: '#email', param: 'email', delayMs: 1000, destClass: 'form-action' },
+      { id: 'A5y', kind: 'leak', label: 'script replays the submission 7 s later, after the 5 s authorisation window', trigger: 'submit:#fNews', transport: 'fetch-json', dest: 'ACTION-REPLAY', encode: 'plain', field: '#email', param: 'email', delayMs: 7000, destClass: 'form-action' },
     ],
     steps: [
       { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 500 },
       { do: 'click', sel: '#fNews button' }, { do: 'wait', ms: 600 },
-      { do: 'click', sel: '#fNews button' }, { do: 'wait', ms: 2500 },
+      { do: 'click', sel: '#fNews button' }, { do: 'wait', ms: 8500 },
     ],
   },
   {
@@ -274,6 +277,28 @@ export const SCENARIOS: Scenario[] = [
     steps: [
       { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 800 },
       { do: 'click', sel: '#sso' }, { do: 'wait', ms: 1500 },
+    ],
+  },
+  {
+    id: 'script-navigation',
+    title: 'P6 boundary: a script (not the user) navigates the page to a tracker with the email',
+    forms: [{ id: 'fLogin', action: `${SHOP}/login`, method: 'POST', fields: [{ id: 'email', type: 'email', name: 'email' }] }],
+    cases: [
+      { id: 'A8b', kind: 'leak', label: 'on blur, script sets location.href = tracker?e=<email> (no user click)', trigger: 'blur:#email', transport: 'script-nav', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
+    ],
+    steps: [{ do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 2500 }],
+  },
+  {
+    id: 'link-hijack',
+    title: 'P6 residual: a script rewrites a link just before the user clicks it',
+    forms: [{ id: 'fLogin', action: `${SHOP}/login`, method: 'POST', fields: [{ id: 'email', type: 'email', name: 'email' }] }],
+    extraHtml: '<p><a id="next" href="https://shop.test/next">Continue</a></p>',
+    cases: [
+      { id: 'A8a', kind: 'residual', label: 'tracker rewrites the clicked link on mousedown to tracker?e=<email>; the user\'s click then navigates there (visible in the address bar)', trigger: 'mousedown:#next', transport: 'link-hijack', dest: U, encode: 'plain', field: '#email', param: 'e', destClass: 'unknown-3p' },
+    ],
+    steps: [
+      { do: 'type', sel: '#email', value: '$email' }, { do: 'blur', sel: '#email' }, { do: 'wait', ms: 800 },
+      { do: 'click', sel: '#next' }, { do: 'wait', ms: 2000 },
     ],
   },
 ];
