@@ -10,7 +10,13 @@
   "license": "Apache-2.0",
   "scripts": {
     "test": "node --test packages/*/test/*.test.ts",
-    "refgen": "python3 tools/gen_reference_tests.py"
+    "refgen": "python3 tools/gen_reference_tests.py",
+    "lab": "node packages/leak-lab/src/server.ts",
+    "demo": "node demo/live.ts",
+    "bench": "./bench/linux-matrix.sh",
+    "privacy": "node bench/privacy-regression.ts",
+    "perf": "node bench/perf/matcher.ts && node bench/perf/pageload.ts --runs 30",
+    "site": "python3 tools/build_site.py"
   },
   "dependencies": {
     "ws": "^8.23.1"

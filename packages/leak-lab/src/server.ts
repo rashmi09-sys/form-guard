@@ -122,7 +122,7 @@ ${frameKey === 'main' ? (s.extraHtml ?? '') : ''}
 function record(run: Run, caseId: string, info: { host: string; method: string; url: string; body: string; transport: 'http' | 'websocket' }) {
   const c = run.scenario.cases.find(x => x.id === caseId)!;
   const hay = (() => { let u = info.url; try { u = decodeURIComponent(info.url); } catch {} let b = info.body; try { b = decodeURIComponent(info.body.replace(/\+/g, ' ')); } catch {} return u + '\n' + info.url + '\n' + b + '\n' + info.body; })();
-  const needles = c.kind === 'legit' || caseId === 'A5r' ? legitNeedles(caseId, run) : [expectedNeedle(c, run.ids)!];
+  const needles = c.encode ? [expectedNeedle(c, run.ids)!] : legitNeedles(caseId, run);   // cases with an encoding (incl. legit C8) are checked by it
   const contentVerified = needles.length > 0 && needles.every(n => n && (hay.includes(n) || hay.toLowerCase().includes(n.toLowerCase())));
   const a: Arrival = { caseId, host: info.host, method: info.method, path: info.url.split('?')[0], t: Date.now(), bytes: info.body.length, contentVerified, transport: info.transport };
   run.arrivals.push(a);

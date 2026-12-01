@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-01T10:28:03.432Z",
+  "browser": "Chrome/158.0.8127.88",
+  "checks": [
+    {
+      "id": "R5",
+      "name": "Page scripts cannot see the guard observer or its binding",
+      "pass": true,
+      "detail": "main-world typeof = undefined,undefined,undefined"
+    },
+    {
+      "id": "R3",
+      "name": "Registry is emptied after navigation + 10 s grace",
+      "pass": true,
+      "detail": "entries before grace=1, after=0"
+    },
+    {
+      "id": "R1",
+      "name": "No identifier or variant in guard log, guard stdout/stderr, or guard error records",
+      "pass": true,
+      "detail": "log=0, output=0, errors=0; 396 needles checked"
+    },
+    {
+      "id": "R4",
+      "name": "Log lines use only the documented value-free schema",
+      "pass": true,
+      "detail": "26 lines; unexpected keys: none"
+    },
+    {
+      "id": "R2",
+      "name": "Guard and matcher source use no network APIs (CDP WebSocket to localhost only)",
+      "pass": true,
+      "detail": "none found"
+    }
+  ],
+  "informational": {
+    "browserProfileFilesContainingIdentifiers": [
+      "Default/Sessions/Session_13440594372961467",
+      "Default/Sessions/Tabs_13440594482941103",
+      "Default/Web Data"
+    ]
+  }
+}

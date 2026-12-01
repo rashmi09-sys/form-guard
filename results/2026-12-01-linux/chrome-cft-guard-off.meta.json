@@ -1,0 +1,30 @@
+{
+  "label": "chrome-cft",
+  "guard": false,
+  "browser": "Chrome/158.0.8127.88",
+  "executable": "/usr/bin/google-chrome",
+  "runs": 10,
+  "scenarios": [
+    "newsletter",
+    "phone",
+    "race",
+    "race-same-endpoint",
+    "immediate",
+    "multiform",
+    "iframe",
+    "concurrency",
+    "redirect",
+    "repeat",
+    "bodies",
+    "unsupported",
+    "controls",
+    "sso"
+  ],
+  "node": "v22.23.5",
+  "commit": "dbef688+dirty",
+  "profileTemplate": null,
+  "mapHosts": true,
+  "platform": "linux 6.18.44-fc-v1045 x64",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "date": "2026-12-01T10:46:12.646Z"
+}

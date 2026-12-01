@@ -25,15 +25,15 @@ const server = await startServer({ port: PORT, wsPort: WS });
 const ids = syntheticIds('demo');
 const left = createRun('newsletter', ids), right = createRun('newsletter', ids);
 
-const open = async (guard: boolean, pos: string) => {
-  const b = await launchChromium({ executable: a.browser!, headless: a.headless, labPort: PORT, wsPort: WS, extraArgs: [`--window-position=${pos}`, '--window-size=760,820'] });
+const open = async (guard: boolean, pos: string, size = '760,820') => {
+  const b = await launchChromium({ executable: a.browser!, headless: a.headless, labPort: PORT, wsPort: WS, extraArgs: [`--window-position=${pos}`, `--window-size=${size}`] });
   const s = new Sessions(b.cdp);
   const g = guard ? new Guard(b.cdp, s, loadConfig(path.join(ROOT, 'config/form-guard.json'))) : undefined;
   await s.start();
   return { b, d: await Driver.open(b.cdp, s), g };
 };
-const dash = await open(false, '0,0');
-await dash.d.navigate(`https://lab.test/dashboard?left=${left.id}&right=${right.id}`);
+const dash = await open(false, '0,0', a.headless ? '1200,980' : '760,820');
+await dash.d.navigate(`https://lab.test/dashboard?left=${left.id}&right=${right.id}&email=${encodeURIComponent(ids.email)}`);
 const phase = (n: number) => dash.b.cdp.send('Runtime.evaluate', { expression: `location.hash = '${n}'` }, dash.d.page.id);
 const plain = await open(false, '760,0');
 const guarded = await open(true, '1520,0');

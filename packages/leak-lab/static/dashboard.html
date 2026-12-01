@@ -13,7 +13,7 @@
   .dot { width:14px; height:14px; border-radius:50%; background:#cfcdc6; margin-top:3px }
   .tile.leak { background:#fbe9e5 } .tile.leak .dot { background:var(--leak) }
   .tile.ok { background:#e5f3ea } .tile.ok .dot { background:var(--ok) }
-  .who { font-weight:600 } .what { color:var(--mute); font-size:12.5px; word-break:break-all; font-family:ui-monospace,Menlo,monospace }
+  .who { font-weight:600 } .what { color:var(--mute); font-size:12.5px }
   .count { font-variant-numeric:tabular-nums; font-weight:600 }
   .verdict { margin-top:10px; font-weight:600 }
   footer { padding:4px 28px 24px; color:var(--mute); font-size:13px }
@@ -23,6 +23,7 @@
   <h1>Submit should mean submit.</h1>
   <div class="sub">The same synthetic newsletter page in two Chromium windows. A synthetic email is typed but <b>not submitted</b>, then submitted. Each tile is a real request received by the local Leak Lab server.</div>
 </header>
+<div class="phase" style="font-weight:400">Typed into both windows: <code id="typed" style="background:#f1f0ec;padding:1px 6px;border-radius:4px"></code></div>
 <div class="phase" id="phase"><span id="p1">1 · Typing</span><span id="p2">2 · Typed, not submitted</span><span id="p3">3 · Submitted</span></div>
 <main>
   <section id="left"><h2>Chromium, no protection</h2><div class="note" id="lnote"></div><div class="tiles"></div><div class="verdict"></div></section>
@@ -31,6 +32,7 @@
 <footer>Synthetic identifiers only. Form Guard runs locally as research instrumentation over the Chrome DevTools Protocol; it is not a DuckDuckGo feature. Unsupported transports (e.g. WebSocket frames) are not part of this demo's claim; see docs/limitations.md.</footer>
 <script>
 const q = new URLSearchParams(location.search);
+document.getElementById('typed').textContent = q.get('email') || '(synthetic email)';
 const RUNS = { [q.get('left')]: 'left', [q.get('right')]: 'right' };
 const RECEIVERS = [
   { key: 'unknown-analytics.test', who: 'Unknown analytics company', cls: 'third party, on no blocklist' },
@@ -54,7 +56,11 @@ es.onmessage = (m) => {
   counts[side + k] = (counts[side + k] || 0) + 1;
   tile.querySelector('.count').textContent = counts[side + k];
   tile.classList.add(e.kind === 'legit' ? 'ok' : 'leak');
-  tile.querySelector('.what').textContent = (e.kind === 'legit' ? 'received: ' : 'received before/without consent: ') + e.sample;
+  const prev = tile.dataset.labels ? tile.dataset.labels.split('\n') : [];
+  const lbl = e.kind === 'legit' ? 'the form submission the user asked for' : e.label.replace(/^on submit: /, 'after Submit: ');
+  if (!prev.includes(lbl)) prev.push(lbl);
+  tile.dataset.labels = prev.join('\n');
+  tile.querySelector('.what').innerHTML = prev.map(x => '• ' + x.replace(/&/g,'&amp;').replace(/</g,'&lt;')).join('<br>');
   summarise();
 };
 function summarise() {
