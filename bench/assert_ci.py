@@ -7,7 +7,7 @@ Known breakage (documented in docs/limitations.md): C9 (SSO login_hint, P6 not i
 C2s (lost to the A1c same-endpoint race).
 """
 import json, sys, os
-KNOWN_BREAKAGE = {'C9', 'C2s'}
+KNOWN_BREAKAGE = set()   # none expected since the P6 / FC1-recipient fixes
 s = json.load(open(os.path.join(sys.argv[1], 'summary.json')))
 off = next(v for k, v in s.items() if k.endswith('guard-off'))
 on = next(v for k, v in s.items() if k.endswith('guard-on'))

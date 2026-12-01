@@ -45,6 +45,8 @@ export class Guard {
   readonly events: GuardEvent[] = [];
   readonly coverage: Coverage[] = [];
   readonly errors: string[] = [];          // error names/codes only, never messages
+  /** Per-request timing for performance analysis (numbers only, memory only). */
+  readonly timings: Array<{ totalMs: number; pullMs: number; decideUs: number; pulled: boolean; hadValues: boolean }> = [];
   private tabs = new Map<string, TabState>();
   private logStream?: fs.WriteStream;
 
@@ -166,6 +168,7 @@ export class Guard {
     const rid = p.requestId;
     let ev: GuardEvent | undefined;
     let block = false;
+    const t0 = performance.now(); let pullMs = 0, decideUs = 0, pulled = false, hadValues = false;
     try {
       const t = this.tab(s.tab);
       this.purge(t);
@@ -183,8 +186,12 @@ export class Guard {
       // therefore treated as uninspectable rather than as empty.
       else if (['POST', 'PUT', 'PATCH'].includes(req.method) && p.resourceType !== 'Document') bodyStatus = 'uninspectable';
 
+      const tp = performance.now();
       await this.pull(s.tab);
+      pullMs = performance.now() - tp; pulled = true;
       const entries = [...t.entries.values()];
+      hadValues = entries.length > 0;
+      const td = performance.now();
       const r: Req = {
         url: req.url, method: req.method, resourceType: p.resourceType ?? 'Other',
         requesterOrigin: origin(frameUrl), isSubframe: this.sessions.isSubframe(s, p.frameId), topHost: host(topUrl),
@@ -203,6 +210,7 @@ export class Guard {
         d = decide(r, entries, t.auths, this.cfg, Date.now(), [...t.navs.values()]);
         if (d.rule === 'FC1_BOUND_SUBMISSION' && chainKey) t.allowedChains.set(chainKey, site(host(req.url)));
       }
+      decideUs = (performance.now() - td) * 1000;
       block = d.decision === 'block';
       ev = { t: Date.now(), tab: s.tab.slice(0, 8), frameHost: host(frameUrl), destHost: host(req.url), resourceType: r.resourceType, method: r.method,
         decision: d.decision, rule: d.rule, bodyStatus, matches: d.matches.map(m => ({ kind: m.kind, transform: m.transform, location: m.location, decodedLayer: m.decodedLayer })) };
@@ -216,6 +224,7 @@ export class Guard {
       if (block) await this.cdp.send('Fetch.failRequest', { requestId: rid, errorReason: 'BlockedByClient' }, s.id);
       else await this.cdp.send('Fetch.continueRequest', { requestId: rid }, s.id);
     } catch (e) { this.err('RESOLVE', e); }
+    this.timings.push({ totalMs: performance.now() - t0, pullMs, decideUs, pulled, hadValues });
     if (ev && (ev.matches.length || ev.decision === 'block' || ev.rule === 'GUARD_ERROR')) this.log(ev);
   }
 

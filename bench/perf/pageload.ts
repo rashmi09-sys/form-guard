@@ -37,7 +37,11 @@ for (let i = 0; i < Number(a.runs) * 2; i++) {
   await d.type(undefined, '#email', 'ddg.synthetic+perf@example.test');
   const fetchTimes: number[] = await ev(`(async () => { const xs = []; for (let k = 0; k < 50; k++) { const t = performance.now(); await fetch('https://collect.shop.test/r/perf' + k, { mode: 'no-cors' }); xs.push(performance.now() - t); } return xs; })()`);
   const rss = rssMb(b.proc.pid!) + process.memoryUsage().rss / 1048576;
-  rows.push({ guard: guardOn, load_ms: load, fetch_ms_median: q(fetchTimes, 0.5), fetch_ms_p95: q(fetchTimes, 0.95), rss_mb: rss });
+  const tm = g?.timings ?? [];
+  const tq = (k: 'totalMs' | 'pullMs' | 'decideUs', f: (x: any) => boolean = () => true) => { const xs = tm.filter(f).map(x => x[k]); return xs.length ? q(xs, 0.5) : null; };
+  rows.push({ guard: guardOn, load_ms: load, fetch_ms_median: q(fetchTimes, 0.5), fetch_ms_p95: q(fetchTimes, 0.95), rss_mb: rss,
+    guard_requests: tm.length, guard_total_ms_median: tq('totalMs'), guard_pull_ms_median: tq('pullMs'), guard_decide_us_median: tq('decideUs'),
+    guard_decide_us_median_with_values: tq('decideUs', x => x.hadValues), guard_total_ms_median_with_values: tq('totalMs', x => x.hadValues) });
   g?.close(); await b.close(); fs.rmSync(b.profileDir, { recursive: true, force: true });
   process.stdout.write(`${guardOn ? 'on ' : 'off'} load=${load.toFixed(0)}ms fetch_med=${q(fetchTimes, 0.5).toFixed(1)}ms\n`);
 }
@@ -46,7 +50,9 @@ const agg = (on: boolean, k: string) => { const xs = rows.filter(r => r.guard ==
 const res = { date: new Date().toISOString(), browser: (await import('node:child_process')).execSync(`"${a.browser}" --version`).toString().trim(), cpu: os.cpus()[0]?.model,
   note: 'CDP research instrumentation overhead; a production implementation would not pay CDP round trips (see perf-matcher.json for matcher cost).',
   off: { load_ms: agg(false, 'load_ms'), fetch_ms_median: agg(false, 'fetch_ms_median'), fetch_ms_p95: agg(false, 'fetch_ms_p95'), rss_mb: agg(false, 'rss_mb') },
-  on: { load_ms: agg(true, 'load_ms'), fetch_ms_median: agg(true, 'fetch_ms_median'), fetch_ms_p95: agg(true, 'fetch_ms_p95'), rss_mb: agg(true, 'rss_mb') }, rows };
+  on: { load_ms: agg(true, 'load_ms'), fetch_ms_median: agg(true, 'fetch_ms_median'), fetch_ms_p95: agg(true, 'fetch_ms_p95'), rss_mb: agg(true, 'rss_mb'),
+    guard_total_ms_per_request: agg(true, 'guard_total_ms_median'), guard_pull_ms_per_request: agg(true, 'guard_pull_ms_median'),
+    guard_decide_us_per_request: agg(true, 'guard_decide_us_median'), guard_decide_us_with_values: agg(true, 'guard_decide_us_median_with_values') }, rows };
 console.log(JSON.stringify({ off: res.off, on: res.on }, null, 1));
 if (a.out) { fs.mkdirSync(path.resolve(ROOT, a.out), { recursive: true }); fs.writeFileSync(path.resolve(ROOT, a.out, 'perf-pageload.json'), JSON.stringify(res, null, 2)); }
 process.exit(0);
