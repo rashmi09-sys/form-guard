@@ -1,0 +1,33 @@
+{
+    "readme": "Form Guard prototype configuration (privacy-configuration feature-file shape). FC3 entry allows the synthetic shop's email-availability check.",
+    "features": {
+        "formGuard": {
+            "state": "enabled",
+            "exceptions": [],
+            "settings": {
+                "mode": "enforce",
+                "protectedKinds": [
+                    "email",
+                    "phone"
+                ],
+                "defaultPhoneCountry": "1",
+                "submissionWindowMs": 5000,
+                "uninspectableBody": "block",
+                "functionalControls": [
+                    {
+                        "id": "FC3",
+                        "site": "shop.test",
+                        "method": "POST",
+                        "pathPattern": "^/api/email-available$",
+                        "kinds": [
+                            "email"
+                        ],
+                        "transforms": [
+                            "plain"
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}
