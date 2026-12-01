@@ -1,0 +1,13 @@
+{
+  "name": "form-guard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Research prototype: protect what users type before they submit. Leak Lab measures; Form Guard enforces (Chromium research instrumentation).",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test packages/*/test/*.test.ts",
+    "refgen": "python3 tools/gen_reference_tests.py"
+  }
+}

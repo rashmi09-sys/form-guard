@@ -1,0 +1,21 @@
+{
+    "readme": "Reference configuration for Form Guard tests. Mirrors the privacy-configuration feature-file shape.",
+    "features": {
+        "formGuard": {
+            "state": "enabled",
+            "exceptions": [
+                { "domain": "allowlisted.test", "reason": "site breakage" }
+            ],
+            "settings": {
+                "mode": "enforce",
+                "protectedKinds": ["email", "phone"],
+                "defaultPhoneCountry": "1",
+                "submissionWindowMs": 5000,
+                "uninspectableBody": "block",
+                "functionalControls": [
+                    { "id": "FC3", "site": "shop.test", "method": "POST", "pathPattern": "^/api/email-available$", "kinds": ["email"], "transforms": ["plain"] }
+                ]
+            }
+        }
+    }
+}
