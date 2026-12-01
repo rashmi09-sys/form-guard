@@ -1,56 +1,124 @@
-# Running the competitive benchmark on macOS (DuckDuckGo, Brave, Chrome)
+# Competitive benchmark on a Mac (step by step)
 
-This is the step that turns "Chrome has no protection" into a real comparison. **Nothing here has been run yet**, and the scripts have not been executed on macOS by the author of this repo (they were written on Linux). the results in `results/` are Linux Chrome for Testing only until these runs are committed.
+**Goal:** find out, with receiver-side evidence, whether Chrome, Brave and DuckDuckGo let a typed (unsubmitted) email or phone number reach unintended receivers, which Form Guard blocks, and whether legitimate functions still work.
 
-## 0. Prerequisites
+**Status:** these steps were written and tested on Linux. They have **not yet been run on macOS**. Report anything that doesn't work, with the exact error.
 
-- macOS, Node 22.18+, Python 3, `mkcert` (`brew install mkcert nss`).
-- Browsers installed, versions noted from their About pages.
+Time needed: about 15 minutes of setup, 60–90 minutes unattended (Chrome/Brave), and 45–120 minutes hands-on (DuckDuckGo).
 
-## 1. Local certificates and hostnames
+---
+
+## 0. Install the tools (once)
+
+Open **Terminal** and run:
 
 ```bash
+# Homebrew (skip if `brew --version` already works)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+brew install node@22 mkcert nss git
+echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+node --version          # must print v22.18 or newer
+python3 --version       # if macOS asks to install developer tools, accept
+```
+
+Get the code and install it:
+
+```bash
+cd ~ && git clone https://github.com/rashmi09-sys/form-guard.git && cd form-guard
 npm ci
-./bench/mac/setup.sh      # creates a local CA with mkcert, issues a cert for the Leak Lab hosts,
-                          # and appends Leak Lab hostnames to /etc/hosts (asks for sudo)
+npm test                # should end with "# fail 0"
 ```
 
-The hosts file maps `connect.facebook.net` to 127.0.0.1, so blocklists act on a real tracker hostname. **Run `./bench/mac/teardown.sh` straight after the session**, or real Facebook embeds stay broken on that Mac.
+Write down the exact browser versions from **Chrome → About Google Chrome**, **Brave → About Brave** and **DuckDuckGo → About DuckDuckGo**.
 
-## 2. Chrome and Brave (automated)
+## 1. Chrome, Brave and Chromium + Form Guard (automated)
 
-Brave's Shields lists download after first launch, so each run starts from a **warmed template profile**:
+**1a. Prepare the Brave profiles (once, about 5 minutes):**
 
 ```bash
-# one-time: launch Brave with a template profile, wait about 2 minutes, check brave://components shows the ad-block lists, quit
-"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --user-data-dir="$PWD/.profiles/brave-template"
-# for Aggressive mode, set Shields → Trackers & ads blocking → Aggressive in a second template (.profiles/brave-aggressive)
-
-node bench/run.ts --browser "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --profile-template .profiles/brave-template   --no-map-hosts --label brave-standard   --guard off --runs 10 --out results/<date>-mac
-node bench/run.ts --browser "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --profile-template .profiles/brave-aggressive --no-map-hosts --label brave-aggressive --guard off --runs 10 --out results/<date>-mac
-node bench/run.ts --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-map-hosts --label chrome-stable --guard off --runs 10 --out results/<date>-mac
-node bench/run.ts --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-map-hosts --label chrome-stable --guard on  --runs 10 --out results/<date>-mac
+./bench/mac/prepare-brave.sh
 ```
 
-## 3. DuckDuckGo (manual protocol)
+Follow the on-screen steps. Brave opens twice. The first time, wait 2 minutes for its blocklists, check `brave://components`, screenshot `brave://settings/shields` (Standard) and quit. The second time, set **Aggressive**, take a screenshot and quit.
 
-DuckDuckGo for macOS can't be driven over CDP. `setup.sh` forwards port 443 to 8443 on loopback, so the server runs unprivileged:
+**1b. Run everything (about 60–90 minutes; leave the Mac plugged in and don't use it):**
 
 ```bash
-node packages/leak-lab/src/server.ts --results results/<date>-mac
+./bench/mac/run-automated.sh
 ```
 
-In DuckDuckGo, open `https://lab.test/manual`. Enter the browser label with its exact version (e.g. `duckduckgo-macos-1.xxx-default`), choose a scenario and follow the numbered steps: paste the shown synthetic identifier, press Tab, click Submit. Then press **Record result**. Do 10 runs per scenario, and screen-record the session. Repeat in Safari if you want it included.
+This runs every scenario 10 times in each of:
 
-## 4. Summarise
+- Chrome (default)
+- Brave Standard
+- Brave Aggressive
+- Chrome for Testing without protection
+- Chrome for Testing **with Form Guard**
+
+Browser windows don't appear (headless). Hostnames are mapped inside each browser, so `/etc/hosts` isn't touched.
+
+For a quicker first look, use `RUNS=3 ./bench/mac/run-automated.sh` (about 25 minutes).
+
+**Canary check:** scenario `newsletter/S4` sends to `connect.facebook.net`, a known tracker. If Brave shows S4 delivered in every run, its lists weren't loaded and the Brave numbers are invalid. `comparison.md` prints a warning when that happens.
+
+## 2. DuckDuckGo for macOS (manual, because it can't be automated)
+
+**2a. One-time setup.** This adds Leak Lab hostnames to `/etc/hosts` and trusts a local certificate, and asks for your password:
 
 ```bash
+./bench/mac/setup.sh
+```
+
+**2b. Start the Leak Lab server** in its own Terminal window, and keep it open:
+
+```bash
+sudo "$(which node)" packages/leak-lab/src/server.ts --port 443 --results results/$(date -u +%Y-%m-%d)-mac
+```
+
+**2c. In DuckDuckGo:**
+
+1. Turn **off** the DuckDuckGo VPN if you use it.
+2. Keep all protections at their defaults.
+3. Open **https://lab.test/manual**.
+4. Enter the browser label, e.g. `duckduckgo-macos-1.123.0-default` (use your real version).
+5. Pick a scenario, then click **Start a new run** and **Open the scenario page**.
+6. Follow the numbered steps exactly:
+   - **Paste** the shown value in one go (Cmd+V).
+   - Press **Tab** to leave a field.
+   - Click **Submit** when told.
+   - If DuckDuckGo offers to fill or create a Duck Address, dismiss it and paste the shown value.
+7. Close the scenario tab, return to the manual page, and click **Record result**.
+
+Do **5 runs** of each scenario in the **core set**:
+
+- `newsletter`
+- `phone`
+- `race`
+- `multiform`
+- `iframe`
+- `bodies`
+- `unsupported`
+
+That's 35 runs, about 45 minutes. If you have time, do the rest of the list too.
+
+Screen-record the session (Cmd+Shift+5) as supporting evidence.
+
+**2d. When finished:**
+
+```bash
+./bench/mac/teardown.sh                 # removes the /etc/hosts entries (important: it restores real Facebook)
 python3 bench/analyse.py results/<date>-mac
-python3 bench/compare.py results/<date>-mac results/<date>-linux   # cross-browser table
+python3 bench/compare.py results/<date>-mac
 ```
 
-## Fairness rules
+## 3. Send back
 
-- Defaults and non-default modes are reported in separate columns.
-- Known-tracker hostnames (`connect.facebook.net`) are included on purpose, because that is where blocklists should win. Expect Brave and DuckDuckGo to block S4. Report it.
-- Manual runs are fewer and slower. Say so next to the numbers.
+The whole `results/<date>-mac/` folder (or commit and push it), the two Brave settings screenshots, and the DuckDuckGo screen recording.
+
+## Fairness rules (apply when reading results)
+
+- Defaults and non-default modes (Brave Aggressive) are separate columns.
+- The known-tracker case (S4) is included on purpose. Blocklist browsers *should* win it, and that must be reported.
+- DuckDuckGo results come from fewer, manual runs, and are reported as such.
+- No claim that Form Guard is better is made from fewer than the runs above. Every cell shows `k/n`.

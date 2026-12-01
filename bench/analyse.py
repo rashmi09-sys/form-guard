@@ -48,8 +48,9 @@ def main(d):
     json.dump(report, open(os.path.join(d, 'summary.json'), 'w'), indent=1)
 
     tags = list(report)
-    off = next((t for t in tags if t.endswith('guard-off')), None)
     on = next((t for t in tags if t.endswith('guard-on')), None)
+    # pair the guarded run with the unguarded run of the SAME browser label when present
+    off = (on and on.replace('guard-on', 'guard-off') in tags and on.replace('guard-on', 'guard-off')) or next((t for t in tags if t.endswith('guard-off')), None)
     L = []
     L.append(f'# Leak Lab results: {os.path.basename(d.rstrip("/"))}\n')
     L.append('Evidence = what the Leak Lab receivers recorded. The guard\'s own log is not used for scoring.\n')

@@ -80,6 +80,7 @@ for (const sid of scenarioIds) {
   }
 }
 server.close();
-fs.writeFileSync(path.join(outDir, `${tag}.meta.json`), JSON.stringify({ label: a.label, guard: guardOn, browser: browserVersion, executable: a.browser, runs: Number(a.runs), scenarios: scenarioIds, node: process.version, commit: (() => { try { return execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim() + (execSync('git status --porcelain -- packages bench config', { cwd: ROOT }).toString().trim() ? '+dirty' : ''); } catch { return 'unknown'; } })(), profileTemplate: a['profile-template'] || null, mapHosts: !a['no-map-hosts'], platform: `${os.platform()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model, date: new Date().toISOString() }, null, 2));
+const cliVersion = (() => { try { return execSync(`"${a.browser}" --version`, { timeout: 15000 }).toString().trim(); } catch { return 'unknown'; } })();
+fs.writeFileSync(path.join(outDir, `${tag}.meta.json`), JSON.stringify({ label: a.label, guard: guardOn, browser: browserVersion, browserCliVersion: cliVersion, executable: a.browser, runs: Number(a.runs), scenarios: scenarioIds, node: process.version, commit: (() => { try { return execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim() + (execSync('git status --porcelain -- packages bench config', { cwd: ROOT }).toString().trim() ? '+dirty' : ''); } catch { return 'unknown'; } })(), profileTemplate: a['profile-template'] || null, mapHosts: !a['no-map-hosts'], platform: `${os.platform()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model, date: new Date().toISOString() }, null, 2));
 console.log('wrote', path.relative(ROOT, jsonl));
 process.exit(0);

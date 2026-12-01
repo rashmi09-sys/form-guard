@@ -24,7 +24,7 @@
   <div id="result"></div>
 </div>
 <script>
-const SCEN = ['newsletter','phone','race','race-same-endpoint','immediate','multiform','iframe','concurrency','redirect','repeat','bodies','unsupported','controls','sso'];
+const SCEN = ['newsletter','phone','race','multiform','iframe','bodies','unsupported','immediate','concurrency','redirect','repeat','race-same-endpoint','controls','sso','script-navigation','link-hijack'];
 const sel = document.getElementById('scenario'); for (const s of SCEN) sel.add(new Option(s, s));
 let current = null;
 const human = (st, ids) => {
