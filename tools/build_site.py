@@ -70,12 +70,15 @@ def compare_rows():
 
 perf_html = ''
 if perf_m:
-    perf_html += f"<p><b>Matcher (production-relevant cost):</b> scanning a 10 KB request against 4 protected values takes a median {perf_m['scan_10KB_4values_nomatch']['median_us']} µs (p95 {perf_m['scan_10KB_4values_nomatch']['p95_us']} µs). Building the variant set for one email takes {perf_m['variantSet_email']['median_us']} µs. {esc(perf_m['cpu'])}, Node {esc(perf_m['node'])}.</p>"
+    r10, f10, r1 = perf_m['scan_realistic_10KB_4values'], perf_m['reference_realistic_10KB_4values'], perf_m['scan_realistic_1KB_4values']
+    perf_html += (f"<p><b>Protection algorithm (production-relevant):</b> scanning a realistic 10 KB analytics request against 4 protected values takes a median {r10['median_us']:.0f} µs "
+                  f"(reference scanner {f10['median_us']:.0f} µs). Requests up to 1 KB take {r1['median_us']:.0f} µs. The original 50 µs target is <b>missed</b> at 10 KB. {esc(perf_m['cpu'])}, Node {esc(perf_m['node'])}.</p>")
 if perf_p:
     o, g = perf_p['off'], perf_p['on']
-    perf_html += (f"<p><b>CDP research instrumentation (prototype-only overhead):</b> page load of a 120-resource page, median {o['load_ms']['median']:.0f} ms without and {g['load_ms']['median']:.0f} ms with the guard. "
-                  f"Value-free fetches after an email was typed: median {o['fetch_ms_median']['median']:.1f} ms without, {g['fetch_ms_median']['median']:.1f} ms with ({g['load_ms']['n']} runs each). "
-                  "A production implementation would not pay these DevTools Protocol round trips.</p>")
+    dec = g.get('guard_decide_us_per_request', {}).get('median')
+    perf_html += (f"<p><b>Prototype overhead (DevTools Protocol, not the algorithm):</b> page load of a 120-resource page, median {o['load_ms']['median']:.0f} ms without and {g['load_ms']['median']:.0f} ms with the guard ({g['load_ms']['n']} runs each). "
+                  + (f"The guard's own decision takes a median {dec:.1f} µs per request; the rest is pausing requests and reading field state across processes. " if dec is not None else '')
+                  + "A built-in implementation would not pay these round trips.</p>")
 priv_html = ''
 if priv:
     priv_html = '<ul>' + ''.join(f"<li>{'✅' if c['pass'] else '❌'} <b>{esc(c['id'])}</b> {esc(c['name'])} <small>({esc(c['detail'])})</small></li>" for c in priv['checks']) + '</ul>'
@@ -121,7 +124,7 @@ img.shot{{width:100%;border:1px solid var(--line);border-radius:12px;margin-top:
 <h2>Verified results</h2>
 <div class=big>
 <div class="stat good"><b>{lk_off}/{n} → {lk_on}/{n}</b>leak attempts that reached a receiver, without → with Form Guard</div>
-<div class="stat"><b>{lg_off}/{m} → {lg_on}/{m}</b>legitimate functions that worked, without → with Form Guard</div>
+<div class="stat"><b>{lg_off}/{m} → {lg_on}/{m}</b>legitimate functions that worked, without → with Form Guard. The 10 failures: a site sending with <code>fetch()</code> from a plain button click (known gap)</div>
 <div class="stat"><b>{S[off_tag]['meta']['runs_per_scenario']} runs × {len(set(c['scenario'] for c in S[off_tag]['cases']))} scenarios</b>controlled synthetic pages; evidence = what the receiving servers logged</div>
 </div>
 <div class=banner><b>This page is recorded evidence, not an active protection.</b> Every number and event here was logged by the Leak Lab receiving servers in real runs ({esc(browser)}, commit <code>{esc(commit)}</code>, {esc(date)}). The protection itself runs locally: <code>npm run demo</code>. Independent research; not a DuckDuckGo product.</div>

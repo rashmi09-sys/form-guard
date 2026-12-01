@@ -14,21 +14,36 @@ It has two independent halves:
 ![Live demo: same page, same synthetic email, without and with Form Guard](docs/demo-screenshot.png)
 
 <!-- RESULTS:START -->
-## Measured results (Linux, Chrome for Testing 158, headless, 10 runs × 14 scenarios)
+## Measured results (Linux, Chrome for Testing 158, headless, 10 runs × 18 scenarios, commit `024e3e0`)
 
-Evidence is what the Leak Lab receivers recorded ([summary](results/2026-12-01-linux/summary.md), [raw](results/2026-12-01-linux/)).
+Evidence is what the Leak Lab receivers recorded ([summary](results/2026-12-01-linux-v2/summary.md), [notes](results/2026-12-01-linux-v2/README.md), [raw](results/2026-12-01-linux-v2/)).
 
 | | Without Form Guard | With Form Guard |
 | --- | --- | --- |
-| In-scope leak case-runs that reached a receiver (31 cases × 10) | **310/310** | **0/310** |
-| Legitimate case-runs that worked (16 cases × 10) | 160/160 | 140/160 |
+| In-scope leak case-runs that reached a receiver (36 cases × 10) | **360/360** | **0/360** |
+| Legitimate case-runs that worked (18 cases × 10) | 180/180 | 170/180 |
 | WebSocket message frames (unsupported, not counted) | 10/10 | 10/10 |
+| Link rewritten just before the user's click (residual A8a) | 10/10 | 10/10 |
 
-- The 20 legitimate failures are the two **documented** breakages: the SSO `login_hint` hand-off (policy P6 not implemented) and the site's own request lost to the same-endpoint race (residual A1c).
-- Leaks blocked include first-party subdomain and same-origin collectors; SHA-256, SHA-1, MD5 and Base64 encodings; post-submit beacons; trackers racing the submission; same-tick and copy-clear-send exfiltration; cross-form and cross-frame values; 20 concurrent requests; a cross-site redirect hop; a replay without a user gesture; and Blob, FormData, ArrayBuffer, 3 MB and streaming bodies (the last blocked as uninspectable).
-- Privacy regression R1–R5 passed: no identifier or variant in the guard's logs, output or errors; value-free log schema; registry emptied after navigation; observer invisible to page scripts; no network APIs in guard code.
-- Matcher cost: 186.37 µs median to scan 10 KB against 4 values (**misses the 50 µs target**). CDP prototype overhead: page load 202 → 536 ms median (prototype-only).
-- **Not yet measured: DuckDuckGo, Brave, branded Chrome** (macOS protocol in `docs/mac-benchmark.md`).
+- **The 10 legitimate failures** are all one case (C11): a site that sends its form data with `fetch()` from a plain button click, without a form submit event. This is the main open compatibility risk.
+- **Blocked leaks** cover:
+  - first-party subdomain and same-origin collectors;
+  - SHA-256/SHA-1/MD5 and Base64 encodings;
+  - post-submit beacons, and trackers racing the submission (including the same path on another origin);
+  - same-tick and copy-clear-send exfiltration;
+  - cross-form and cross-frame values;
+  - `type=text` email and phone fields, and values in custom headers;
+  - 20 concurrent requests, a cross-site redirect hop, a replay after the authorisation window, and a script-initiated navigation;
+  - Blob, FormData, ArrayBuffer, 3 MB and streaming bodies (streaming is blocked as uninspectable).
+- **Fixed since v1:**
+  - SSO `login_hint` navigation now works (policy P6, user-clicked links);
+  - a tracker duplicating the submission to the same address no longer breaks the site (FC1 now authorises a *recipient* for 5 s).
+- **Privacy regression R1–R5: all passed.**
+- **Performance:**
+  - Matcher: 130 µs median for a realistic 10 KB analytics body with 4 values (reference scanner 258 µs) and 15 µs at ≤1 KB. **It misses the 50 µs target at 10 KB.**
+  - The guard's decision takes 6 µs per request (28 µs with values).
+  - The CDP prototype adds substantial page-load overhead (182 → 497 ms on a 120-resource page). That is prototype-only.
+- **Not yet measured: DuckDuckGo, Brave, branded Chrome.** Run [`docs/mac-benchmark.md`](docs/mac-benchmark.md).
 <!-- RESULTS:END -->
 
 ## What is new versus prior work
@@ -36,7 +51,7 @@ Evidence is what the Leak Lab receivers recorded ([summary](results/2026-12-01-l
 The idea of matching typed values (including hashes and encodings) in outgoing requests comes from **LeakInspector** (*Leaky Forms*, Senol et al., USENIX Security 2022). From reading its code (`docs/leakinspector-comparison.md`), Form Guard differs in these ways:
 
 - It inspects **first-party** destinations, which LeakInspector skips entirely.
-- It binds a **one-request submission authorisation** to a trusted, user-activated submit. Racing trackers, hashed copies, post-submit beacons and replays without a gesture can't use it.
+- A trusted, user-activated submit authorises **one recipient** (the form action) to receive **that form's plaintext data** for 5 s. Racing trackers to other destinations, hashed copies, other forms' values and late replays stay blocked. A user's click on a link may carry a plaintext value in a top-level navigation (SSO `login_hint`).
 - It isolates values **per form and per frame**.
 - It closes the **same-tick** race by pulling field state while the request is paused.
 - It **fails closed** on bodies it can't inspect.
@@ -74,11 +89,17 @@ docs/                  architecture, threat model, limitations, LeakInspector co
 results/               raw receiver logs + summaries, committed as produced
 ```
 
+## Engineering review and readiness
+
+- `docs/review.md`: a sceptical review (correctness, races, bypasses, privacy of the guard, performance, test integrity), with each item marked fixed, mitigated or open.
+- `READINESS.md`: final measured results, unresolved issues, and whether the project is ready to present.
+
 ## Honest status
 
-- **Measured:** Chrome for Testing (headless, Linux), with and without Form Guard, on 14 controlled scenarios.
+- **Measured:** Chrome for Testing (headless, Linux), with and without Form Guard, on 18 controlled scenarios.
 - **Not yet measured:** DuckDuckGo, Brave, branded Chrome, real websites.
-- **Known breakage:** SSO `login_hint` hand-off (policy P6 not implemented) and the same-endpoint race residual (A1c).
+- **Known breakage:** sites that send form data with `fetch()` from a plain button click without a form submit event (C11): blocked. This is the main compatibility risk.
+- **Known residual:** a script that rewrites a link just before the user clicks it can send a plaintext value through that navigation (A8a).
 - **Not covered:** WebSocket message frames, server-side forwarding, keyed hashes, encryption, split values.
 - **Not production-ready.** See `docs/limitations.md`.
 

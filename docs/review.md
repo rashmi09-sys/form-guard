@@ -57,4 +57,4 @@ Written from the position of a senior privacy engineer reviewing this repository
 
 ## Verdict
 
-Reported in `READINESS.md` together with the final measured numbers.
+See `READINESS.md` for the final measured numbers and the verdict.
