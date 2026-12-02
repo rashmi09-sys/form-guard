@@ -116,8 +116,8 @@ results/               raw receiver logs + summaries, committed as produced
 
 ## Honest status
 
-- **Measured:** Chrome for Testing (headless, Linux), with and without Form Guard, on 18 controlled scenarios.
-- **Not yet measured:** DuckDuckGo, Brave, branded Chrome, real websites.
+- **Measured:** Chrome for Testing (headless, Linux), with and without Form Guard, on 18 controlled scenarios (full matrix); and a macOS pilot (newsletter and phone scenarios) on Chrome, Brave Standard and Aggressive, DuckDuckGo and Chromium ± Form Guard.
+- **Not measured:** real websites; the full 18-scenario matrix on the competitor browsers (deferred); DuckDuckGo's known-tracker case under representative conditions (port 443, listed path); it stays inconclusive.
 - **Known breakage:** sites that send form data with `fetch()` from a plain button click without a form submit event (C11): blocked. This is the main compatibility risk.
 - **Known residual:** a script that rewrites a link just before the user clicks it can send a plaintext value through that navigation (A8a).
 - **Not covered:** WebSocket message frames, server-side forwarding, keyed hashes, encryption, split values.

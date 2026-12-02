@@ -1,13 +1,15 @@
 # Readiness report
 
-Date: 1 December 2026 · Code: commit `024e3e0` (measured) plus documentation commits after it.
+Date: 2 December 2026 · Linux matrix measured at commit `024e3e0`; macOS pilot at `68b966e` and `7acc92f`.
 
 ## Verdict
 
-**Ready to share as an engineering work sample. Not yet ready for a competitive pitch to DuckDuckGo leadership.**
+**Ready to share as an engineering work sample and to present to DuckDuckGo's privacy engineering team, with its stated limits.** Updated 2 December 2026.
 
-- **Engineering work sample (ready once the repo is public):** the mechanism works in a real browser; the evidence comes from the receivers, is reproducible and has an independent oracle; failures, residuals and test bugs are documented, not hidden; and there is a privacy self-test.
-- **Competitive pitch (not ready):** the central question, *do DuckDuckGo and Brave already stop these disclosures?*, is **unanswered**. They have not been measured. Presenting before that invites the first question we cannot answer. Run `docs/mac-benchmark.md` first.
+- The macOS pilot answered the central question for two scenarios: Chrome, Brave (Standard and Aggressive) and DuckDuckGo all delivered a same-origin SHA-256 of a typed email before submission in every run; Form Guard stopped it in every run. Brave stops the known-tracker case and (Aggressive) the first-party collector cases. DuckDuckGo's known-tracker case is inconclusive by test design. See `docs/browser-benchmark-2026-12-02.md`.
+- The matcher also runs as `FormLeakCollector` in a fork of DuckDuckGo's Tracker Radar Collector, with tests and a CLI demonstration (`rashmi09-sys/tracker-radar-collector`, branch `form-leak-collector`).
+- Still not shown: behaviour on real websites, the full matrix on competitor browsers, and a native (non-CDP) implementation. Do not present it as overall superiority or production-ready.
+- Built with extensive AI assistance (commits are authored by Claude); disclose this when presenting or applying.
 
 ## Measured results (Linux, Chrome for Testing 158.0.8127.88 headless, 10 runs per scenario)
 
@@ -45,7 +47,7 @@ Date: 1 December 2026 · Code: commit `024e3e0` (measured) plus documentation co
 1. **C11, the compatibility gap (high).** Sites that send with `fetch()` from a plain button click, without a `<form>` submit event, are blocked. This is probably common in single-page apps. Fixing it needs a weaker authorisation signal and real-site observe-mode data first.
 2. **A8a, the link-rewrite residual (medium).** A script that rewrites a link on `mousedown` can carry a plaintext value through the user's navigation.
 3. **No real-website measurement (high).** All scenarios are synthetic pages written by the same author as the guard, so breakage and coverage on real sites are unknown.
-4. **No competitor measurement (high for the pitch).** DuckDuckGo, Brave and branded Chrome are not yet run.
+4. **Competitor measurement is a pilot only (medium).** Two scenarios, 3 runs; DuckDuckGo's known-tracker case is inconclusive (list path rules plus the :8443 port); the full matrix is deferred.
 5. **Prototype architecture.** Chromium over CDP only. The pull adds latency and has a fail-open timeout path (not observed). Same-site child iframes are untested. WebSocket frames and WebRTC are not covered.
 6. **Matcher misses its 10 KB target.** It is 2× faster than the reference but still about 130 µs.
 7. **Out of scope by design.** Server-side forwarding, keyed or salted hashes, encryption and split values.
@@ -53,12 +55,12 @@ Date: 1 December 2026 · Code: commit `024e3e0` (measured) plus documentation co
 ## URLs
 
 - **Results page (recorded evidence, not an active protection):** https://form-guard-bittercandy-tokens.vercel.app/
-- **GitHub:** https://github.com/rashmi09-sys/form-guard (pending: the empty repository must be created by the owner; then the full history is pushed)
+- **GitHub:** https://github.com/rashmi09-sys/form-guard (public) · Tracker Radar fork: https://github.com/rashmi09-sys/tracker-radar-collector/tree/form-leak-collector
 - **Live demo:** local only, `npm run demo` (real network-level enforcement in Chromium)
 
 ## Recommended next steps, in order
 
-1. Create the GitHub repo and push.
-2. Run the macOS benchmark (Chrome, Brave Standard and Aggressive, DuckDuckGo, Chrome for Testing ± Form Guard) and commit the results.
-3. Only then decide the pitch. If DuckDuckGo or Brave already block most cases, the honest story becomes "the residual they miss" (first-party collectors and unknown destinations), with numbers.
-4. Address C11 with an observe-mode study on a small set of real sign-up flows (synthetic identities only).
+1. Address C11 with an observe-mode study on a small set of real sign-up flows (synthetic identities only).
+2. If DuckDuckGo wants the comparison settled: the port-443 known-tracker test with a listed URL shape (declined for now).
+3. Full matrix on Brave and Chrome (automated, about 1 hour), if the pilot's direction needs confirming.
+4. For the collector: run against upstream's privacy test pages, then design a Tracker Radar Detector signal.

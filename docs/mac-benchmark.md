@@ -2,7 +2,7 @@
 
 **Goal:** find out, with receiver-side evidence, whether Chrome, Brave and DuckDuckGo let a typed (unsubmitted) email or phone number reach unintended receivers, which Form Guard blocks, and whether legitimate functions still work.
 
-**Status:** these steps were written and tested on Linux. They have **not yet been run on macOS**. Report anything that doesn't work, with the exact error.
+**Status:** the pilot (newsletter and phone, 3 runs) was run on 2 December 2026 on a MacBook Air M1; results and caveats are in [`browser-benchmark-2026-12-02.md`](browser-benchmark-2026-12-02.md). The one-command scripts are `bench/mac/pilot.sh`, `run-automated.sh` and `ddg-run.sh`; DuckDuckGo cleanup was verified afterwards (hosts file restored, test CA absent from the System and login keychains and Java's trust store). The full matrix on competitor browsers has not been run.
 
 Time needed: about 15 minutes of setup, 60–90 minutes unattended (Chrome/Brave), and 45–120 minutes hands-on (DuckDuckGo).
 
