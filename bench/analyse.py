@@ -22,10 +22,17 @@ EXPECTED_LEGIT = {'C6': 2}
 
 def load(d):
     out = {}
+    # <tag>.jsonl plus any targeted re-runs stored beside it as <tag>.rerun-N.jsonl
+    # (original files are never edited; re-run rows carry their own run numbers).
     for f in sorted(glob.glob(os.path.join(d, '*.jsonl'))):
         if f.endswith('.raw-arrivals.jsonl') or f.endswith('.guard-log.jsonl'): continue
         rows = [json.loads(l) for l in open(f)]
-        if rows: out[os.path.basename(f)[:-6]] = rows
+        tag = os.path.basename(f)[:-6].split('.rerun-')[0]
+        if rows: out.setdefault(tag, []).extend(rows)
+    for tag, rows in out.items():
+        seen = collections.Counter((r['scenario'], r['run']) for r in rows)
+        dup = [k for k, n in seen.items() if n > 1]
+        if dup: sys.exit(f'{tag}: duplicate run numbers {dup}; re-runs must use --run-offset')
     return out
 
 def load_exclusions(d):

@@ -1,0 +1,4 @@
+[
+  {"tag": "brave-aggressive-guard-off", "scenario": "phone", "run": 2,
+   "reason": "operator interference: the experimenter accidentally typed into the phone field while automation was typing (reported by the experimenter; harness logged 'typing failed: #phone'). Not a browser or automation defect."}
+]

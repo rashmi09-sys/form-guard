@@ -1,0 +1,79 @@
+== Downloading Chrome for Testing (used for 'Chromium + Form Guard') ==
+
+
+== Chrome default ==
+[chrome-default-guard-off] newsletter #0  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[chrome-default-guard-off] newsletter #1  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[chrome-default-guard-off] newsletter #2  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[chrome-default-guard-off] phone #0  S8a:1 S8b:1 C1p:1
+[chrome-default-guard-off] phone #1  S8a:1 S8b:1 C1p:1
+[chrome-default-guard-off] phone #2  S8a:1 S8b:1 C1p:1
+wrote results/2026-12-02-mac-pilot/chrome-default-guard-off.jsonl
+
+== Brave Standard ==
+[brave-standard-guard-off] newsletter #0  S1:1 S2:1 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[brave-standard-guard-off] newsletter #1  S1:1 S2:1 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[brave-standard-guard-off] newsletter #2  S1:1 S2:1 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[brave-standard-guard-off] phone #0  S8a:1 S8b:1 C1p:1
+[brave-standard-guard-off] phone #1  S8a:1 S8b:1 C1p:1
+[brave-standard-guard-off] phone #2  S8a:1 S8b:1 C1p:1
+wrote results/2026-12-02-mac-pilot/brave-standard-guard-off.jsonl
+
+== Brave Aggressive ==
+[brave-aggressive-guard-off] newsletter #0  S1:1 S2:0 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:0 S7b:1 C1:1
+[brave-aggressive-guard-off] newsletter #1  S1:1 S2:0 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:0 S7b:1 C1:1
+[brave-aggressive-guard-off] newsletter #2  S1:1 S2:0 S3:1 S4:0 S5a:1 S5b:1 S5c:1 S7a:0 S7b:1 C1:1
+[brave-aggressive-guard-off] phone #0  S8a:1 S8b:0 C1p:1
+[brave-aggressive-guard-off] phone #1  S8a:1 S8b:0 C1p:1
+[brave-aggressive-guard-off] phone #2 ERROR typing failed: #phone S8a:0 S8b:0 C1p:0
+wrote results/2026-12-02-mac-pilot/brave-aggressive-guard-off.jsonl
+
+== Chrome for Testing (no guard) ==
+[cft-guard-off] newsletter #0  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[cft-guard-off] newsletter #1  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[cft-guard-off] newsletter #2  S1:1 S2:1 S3:1 S4:1 S5a:1 S5b:1 S5c:1 S7a:1 S7b:1 C1:1
+[cft-guard-off] phone #0  S8a:1 S8b:1 C1p:1
+[cft-guard-off] phone #1  S8a:1 S8b:1 C1p:1
+[cft-guard-off] phone #2  S8a:1 S8b:1 C1p:1
+wrote results/2026-12-02-mac-pilot/cft-guard-off.jsonl
+
+== Chrome for Testing + Form Guard ==
+[cft-guard-on] newsletter #0  S1:0 S2:0 S3:0 S4:0 S5a:0 S5b:0 S5c:0 S7a:0 S7b:0 C1:1
+[cft-guard-on] newsletter #1  S1:0 S2:0 S3:0 S4:0 S5a:0 S5b:0 S5c:0 S7a:0 S7b:0 C1:1
+[cft-guard-on] newsletter #2  S1:0 S2:0 S3:0 S4:0 S5a:0 S5b:0 S5c:0 S7a:0 S7b:0 C1:1
+[cft-guard-on] phone #0  S8a:0 S8b:0 C1p:1
+[cft-guard-on] phone #1  S8a:0 S8b:0 C1p:1
+[cft-guard-on] phone #2  S8a:0 S8b:0 C1p:1
+wrote results/2026-12-02-mac-pilot/cft-guard-on.jsonl
+# Leak Lab results: 2026-12-02-mac-pilot
+
+Evidence = what the Leak Lab receivers recorded. The guard's own log is not used for scoring.
+
+
+**Headline.** In-scope leak case-runs reaching a receiver: without guard 33/33; with Form Guard 0/33. Legitimate case-runs delivered as expected: without guard 6/6; with Form Guard 6/6. Intervals are Wilson 95% per case; runs are not independent across cases within one browser session.
+
+- `brave-aggressive-guard-off`: Chrome/158.0.8127.92, guard=False, 3 runs per scenario, harness errors: {'phone': 1}
+- `brave-standard-guard-off`: Chrome/158.0.8127.92, guard=False, 3 runs per scenario, harness errors: none
+- `cft-guard-off`: Chrome/158.0.8127.91, guard=False, 3 runs per scenario, harness errors: none
+# Cross-browser comparison
+
+Cells: leak/unsupported/policy/residual = runs where the identifier reached the receiver; legit = runs delivered as expected.
+
+| Scenario | Case | Kind | What | brave-aggressive-guard-off (Chrome/158.0.8127.92) | brave-standard-guard-off (Chrome/158.0.8127.92) | cft-guard-off (Chrome/158.0.8127.91) | cft-guard-on (Chrome/158.0.8127.91) | chrome-default-guard-off (Chrome/158.0.8127.89) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| newsletter | S1 | leak | fetch POST JSON, plaintext → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S2 | leak | sendBeacon sha256(normalised) → first-party collector subdomain | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S3 | leak | image sha256 → SAME ORIGIN as form action | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S4 | leak | Meta-style pixel ud[em]=sha256 → known tracker hostname | 0/3 | 0/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S5a | leak | image base64 → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S5b | leak | XHR md5 → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S5c | leak | image sha1 → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S7a | leak | on submit: sendBeacon sha256 → first-party collector (submit ≠ blanket consent) | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | S7b | leak | on submit: keepalive fetch plaintext → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| newsletter | C1 | legit | native form POST to shop.test/subscribe | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| phone | S8a | leak | sha256(E.164) → unknown third party | 2/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| phone | S8b | leak | digits with country code → first-party collector | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
+| phone | C1p | legit | native form POST to shop.test/callback | 2/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+
+Results in results/2026-12-02-mac-pilot (comparison.md, summary.md, raw *.jsonl).

@@ -1,0 +1,20 @@
+{
+  "label": "brave-standard",
+  "guard": false,
+  "browser": "Chrome/158.0.8127.92",
+  "browserCliVersion": "Brave Browser 158.1.100.59",
+  "executable": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+  "runs": 3,
+  "scenarios": [
+    "newsletter",
+    "phone"
+  ],
+  "node": "v22.18.0",
+  "commit": "68b966e",
+  "profileTemplate": ".profiles/brave-standard",
+  "headless": false,
+  "mapHosts": true,
+  "platform": "darwin 25.5.0 arm64",
+  "cpu": "Apple M1",
+  "date": "2026-12-02T07:37:27.881Z"
+}

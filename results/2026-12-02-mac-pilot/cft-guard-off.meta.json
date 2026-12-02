@@ -1,0 +1,20 @@
+{
+  "label": "cft",
+  "guard": false,
+  "browser": "Chrome/158.0.8127.91",
+  "browserCliVersion": "Google Chrome for Testing 158.0.8127.91",
+  "executable": "/Users/rashmi/form-guard-gh/.browsers/chrome/mac_arm-158.0.8127.91/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "runs": 3,
+  "scenarios": [
+    "newsletter",
+    "phone"
+  ],
+  "node": "v22.18.0",
+  "commit": "68b966e",
+  "profileTemplate": null,
+  "headless": true,
+  "mapHosts": true,
+  "platform": "darwin 25.5.0 arm64",
+  "cpu": "Apple M1",
+  "date": "2026-12-02T07:38:52.605Z"
+}

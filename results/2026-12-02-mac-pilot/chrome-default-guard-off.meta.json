@@ -1,0 +1,20 @@
+{
+  "label": "chrome-default",
+  "guard": false,
+  "browser": "Chrome/158.0.8127.89",
+  "browserCliVersion": "Google Chrome 158.0.8127.89",
+  "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "runs": 3,
+  "scenarios": [
+    "newsletter",
+    "phone"
+  ],
+  "node": "v22.18.0",
+  "commit": "68b966e",
+  "profileTemplate": null,
+  "headless": false,
+  "mapHosts": true,
+  "platform": "darwin 25.5.0 arm64",
+  "cpu": "Apple M1",
+  "date": "2026-12-02T07:36:35.726Z"
+}

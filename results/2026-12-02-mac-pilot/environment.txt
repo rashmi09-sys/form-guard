@@ -1,0 +1,12 @@
+date: 2026-12-02T07:29:35Z
+ProductName:		macOS
+ProductVersion:		26.5.2
+BuildVersion:		25F84
+Apple M1
+node: v22.18.0
+commit: 68b966e
+Google Chrome 158.0.8127.89
+Brave Browser 158.1.100.59
+DuckDuckGo 1.218.0
+Safari 26.5.2
+brave lists: catalog 1.0.99, resources 1.0.162, default 1.0.24102, privacy 1.0.9680, first-party 1.0.496 (user-verified)
