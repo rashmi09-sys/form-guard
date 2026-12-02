@@ -39,6 +39,10 @@ def load_exclusions(d):
     p = os.path.join(d, 'exclusions.json')
     return json.load(open(p)) if os.path.exists(p) else []
 
+def load_annotations(d):
+    p = os.path.join(d, 'annotations.json')
+    return json.load(open(p)) if os.path.exists(p) else []
+
 def summarise(rows, tag='', exclusions=()):
     cases = collections.OrderedDict()
     harness_errors = collections.Counter()
@@ -73,6 +77,12 @@ def main(d):
     report = {}
     for tag, rows in data.items():
         cases, herr, meta, inconc = summarise(rows, tag, exclusions)
+        # Case-level annotations: the measurement stands, but the case is not a valid test for this
+        # browser under these conditions (reason recorded). Shown as inconclusive, never as pass/fail.
+        for a in load_annotations(d):
+            if a['tag'] != tag: continue
+            for c in cases:
+                if (c['scenario'], c['id']) == (a['scenario'], a['case']): c['status'] = a['status']; c['statusReason'] = a['reason']
         report[tag] = {'meta': meta, 'harness_errors': herr, 'inconclusive': inconc, 'cases': cases}
     json.dump(report, open(os.path.join(d, 'summary.json'), 'w'), indent=1)
 

@@ -99,7 +99,7 @@ N_BLOCK = sum(1 for x in on_ev if x['kind'] == 'blocked'); N_LEAKDEMO = sum(1 fo
 
 # ---------- comparison data ----------
 # Every column comes from a committed results directory; nothing is typed in by hand.
-def res(c): return dict(d=c['delivered_runs'], ok=c['ok_runs'], v=c['verified_runs'], n=c['runs'])
+def res(c): return dict(d=c['delivered_runs'], ok=c['ok_runs'], v=c['verified_runs'], n=c['runs'], x=c.get('inconclusive_runs', 0), **({'s': c['status'], 'why': c.get('statusReason', '')} if c.get('status') else {}))
 def col_of(tag):
     t = tag.lower()
     if t.startswith('duckduckgo'): return 'ddg'
@@ -114,7 +114,8 @@ def tag_meta(d, tag, summ):
     rows = [json.loads(l) for l in open(os.path.join(d, tag + '.jsonl'))] if os.path.exists(os.path.join(d, tag + '.jsonl')) else []
     manual = bool(rows and rows[0].get('manual'))
     env = open(os.path.join(d, 'environment.txt')).read() if os.path.exists(os.path.join(d, 'environment.txt')) else ''
-    return dict(version=m.get('browserCliVersion') or m.get('browser') or summ['meta'].get('browser'),
+    envver = next((l.strip() for l in env.splitlines() if l.startswith('DuckDuckGo ')), None) if manual else None
+    return dict(version=m.get('browserCliVersion') or m.get('browser') or envver or summ['meta'].get('browser'),
                 date=(m.get('date') or '')[:10] or os.path.basename(d)[:10], commit=m.get('commit') or (env.split('commit: ')[1].split()[0] if 'commit: ' in env else '?'),
                 mode='manual, real browser window' if manual else ('automated, headless, fresh profile' if m.get('headless', True) else 'automated, visible window, fresh profile'),
                 platform=m.get('platform', 'macOS' if 'mac' in d else ''), raw=f"{GH}/tree/main/results/{os.path.basename(d.rstrip('/'))}", files=tag)
@@ -481,12 +482,13 @@ pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard',
 <p class="lede narrow">Same {NCASES} lab cases, browser by browser. Pick a scenario.</p>
 <span class="chip warn"><i></i>{UNTESTED_NOTE}</span></div>
 <div class="ov-grid" id="overview"></div>
+<div id="gaps" class="rows mt20"></div>
 <div id="better" class="rows mt20"></div>
-<div class="tabs" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
+<div class="tabs scroll" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
 <div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
 <div class="rows" id="scen-rows" role="tabpanel"></div>
 <div class="rows"><details class="more"><summary>Full technical matrix ({NCASES} cases)</summary><div class="in" id="matrix"></div></details>
-<p class="caption">Measured {DATE}, commit <code>{COMMIT}</code>, {RUNS} runs per case. Select a case to see conditions and receiver evidence. <a href="{GH}/blob/main/docs/mac-benchmark.md">How the other browsers will be tested →</a></p></div>
+<p class="caption">Browser columns: macOS pilot on an M1 MacBook Air, 2 December 2026, 3 runs per case, real installed browsers (Chrome, Brave Standard and Aggressive automated with fresh profiles; DuckDuckGo by hand in its normal profile, lab on port 8443). Select a case to see each browser’s version, mode, commit and raw receiver evidence. The full {NCASES}-case matrix ({RUNS} runs, Linux) is on the <a href="research.html">Research</a> page. <a href="{GH}/blob/main/docs/browser-benchmark-2026-12-02.md">Method, conditions and caveats →</a></p></div>
 <noscript><p class="center">This page needs JavaScript. The same numbers are in <a href="{RAWF}/summary.md">summary.md</a>.</p></noscript>
 </div>''', extra_head='<link rel="stylesheet" href="assets/compare.css">', scripts='<script src="assets/compare-data.js"></script><script src="assets/compare.js"></script>')
 
@@ -540,7 +542,7 @@ pages['proposal.html'] = page('proposal.html', 'Integration concept · Form Guar
 <li>{ico('check')}<span><b>Privacy Dashboard</b> would explain what was stopped, per site.</span></li></ul></div></details>
 </section></div>''', extra_head='<link rel="stylesheet" href="assets/concept.css">', scripts='<script src="assets/concept.js"></script>')
 
-DOCS = [('README.md', 'Project overview', 'What was built, how to run it, headline results.'), ('docs/architecture.md', 'Architecture', 'Observer, matcher, policy rules, CDP plumbing.'),
+DOCS = [('README.md', 'Project overview', 'What was built, how to run it, headline results.'), ('docs/browser-benchmark-2026-12-02.md', 'macOS browser pilot', 'Chrome, Brave, DuckDuckGo and Form Guard on real installed browsers: results, conditions, caveats.'), ('docs/architecture.md', 'Architecture', 'Observer, matcher, policy rules, CDP plumbing.'),
         ('docs/threat-model.md', 'Threat model', 'Adversary, scope, assumptions and what is out of scope.'), ('docs/limitations.md', 'Limitations', 'Every known gap, with the case that shows it.'),
         ('docs/leakinspector-comparison.md', 'Prior art: LeakInspector', 'How this differs from the Leaky Forms extension.'), ('docs/mac-benchmark.md', 'macOS benchmark protocol', 'Step-by-step runs for Chrome, Brave and DuckDuckGo.'),
         ('docs/c11-button-fetch.md', 'Button-click signups (C11)', 'Why this failure is kept, and what could fix it.'), ('docs/review.md', 'Sceptical review', 'An adversarial read of the project’s own claims.'), ('READINESS.md', 'Readiness report', 'What is ready to show, what isn’t, and why.'),

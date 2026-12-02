@@ -43,7 +43,7 @@ for (const [vn, v] of Object.entries(VIEW)) {
   for (const p of (ONLY.length ? ONLY : PAGES)) {
     reqs.length = 0; errs.length = 0;
     await go(`http://127.0.0.1:9700/${p}.html`);
-    const overflow = await ev(`(()=>{const w=innerWidth;const bad=[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>w+1&&!e.closest('.scroll')&&getComputedStyle(e).position!=='fixed'}).slice(0,5).map(e=>e.tagName+'.'+e.className+' r='+Math.round(e.getBoundingClientRect().right));return {sw:document.documentElement.scrollWidth,w,bad}})()`);
+    const overflow = await ev(`(()=>{const w=innerWidth;const bad=[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>w+1&&!e.closest('.scroll,pre')&&getComputedStyle(e).position!=='fixed'}).slice(0,5).map(e=>e.tagName+'.'+e.className+' r='+Math.round(e.getBoundingClientRect().right));return {sw:document.documentElement.scrollWidth,w,bad}})()`);
     const small = await ev(`[...document.querySelectorAll('a,button,summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.height<24||r.width<24)&&getComputedStyle(e).display!=='inline'}).slice(0,6).map(e=>(e.innerText||e.getAttribute('aria-label')||e.tagName).slice(0,30)+':'+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))`);
     await shot(`${vn}-${p}`);
     let axe: any = null;

@@ -1,0 +1,7 @@
+date: 2026-12-02T08:31:34Z
+ProductName:		macOS
+ProductVersion:		26.5.2
+BuildVersion:		25F84
+DuckDuckGo 1.218.0
+commit: 7acc92f
+mode: manual, real DuckDuckGo window, default protections, existing DuckDuckGo profile; lab reached via /etc/hosts on explicit port 8443 (server unprivileged)

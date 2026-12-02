@@ -9,8 +9,8 @@ for d in sys.argv[1:]:
         for c in v['cases']:
             k = (c['scenario'], c['id']); cases.setdefault(k, {'kind': c['kind'], 'label': c['label']})
             n = c['runs']; x = c['ok_runs'] if c['kind'] == 'legit' else c['delivered_runs']; inc = c.get('inconclusive_runs', 0)
-            cases[k][col] = f"{x}/{n}" + (f" (+{inc} inconclusive)" if inc else '')
-            cases[k][col + '#'] = (x, n)
+            cases[k][col] = f"{x}/{n}" + (f" (+{inc} inconclusive)" if inc else '') + (' **INCONCLUSIVE (see annotations.json)**' if c.get('status') == 'inconclusive' else '')
+            cases[k][col + '#'] = (x, n) if c.get('status') != 'inconclusive' else (0, 0)
 L = ['| Scenario | Case | Kind | What | ' + ' | '.join(cols) + ' |', '| --- | --- | --- | --- | ' + ' | '.join('---' for _ in cols) + ' |']
 for (sc, cid), v in cases.items():
     L.append(f"| {sc} | {cid} | {v['kind']} | {v['label']} | " + ' | '.join(v.get(c, '—') for c in cols) + ' |')

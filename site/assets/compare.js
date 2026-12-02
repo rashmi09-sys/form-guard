@@ -18,6 +18,7 @@
   function st(c, b) {
     var r = c.r[b.id]; if (!r) return { cls: 'nt', name: NAME.nt, n: '' };
     var f = function (x) { return x + '/' + r.n; };
+    if (r.s === 'inconclusive') return { cls: 'inc', name: NAME.inc, n: 'not a valid test here; see evidence' };
     if (c.k === 'legit') return r.ok === r.n ? { cls: 'ok', name: NAME.works, n: f(r.ok) } : r.ok === 0 ? { cls: 'brk', name: NAME.brk, n: f(r.ok) } : { cls: 'inc', name: NAME.inc, n: f(r.ok) };
     if (c.k === 'unsupported' && b.guard) return { cls: 'uns', name: NAME.uns, n: 'delivered ' + f(r.d) };
     if (c.k === 'policy') return { cls: 'pol', name: b.guard ? NAME.pol : NAME.dlv, n: 'delivered ' + f(r.d) };
@@ -28,14 +29,15 @@
   // Overview
   var leaks = C.cases.filter(function (c) { return c.k === 'leak'; }), legit = C.cases.filter(function (c) { return c.k === 'legit'; });
   $('#overview').innerHTML = C.browsers.map(function (b, i) {
-    var tested = leaks.some(function (c) { return c.r[b.id]; });
+    var valid = function (c) { var r = c.r[b.id]; return r && r.s !== 'inconclusive'; };
+    var tested = leaks.some(valid);
     if (!tested) return '<div class="ov nt"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.detail) + '</span><span class="v">' + icon({ cls: 'nt', name: 'Not tested', n: '' }, b.name) + ' Not tested yet</span></div>';
-    var L = leaks.filter(function (c) { return c.r[b.id]; }), G = legit.filter(function (c) { return c.r[b.id]; });
+    var L = leaks.filter(valid), G = legit.filter(valid), nInc = leaks.filter(function (c) { return c.r[b.id] && c.r[b.id].s === 'inconclusive'; }).length;
     var stopped = L.filter(function (c) { return c.r[b.id].d === 0; }).length, works = G.filter(function (c) { return c.r[b.id].ok === c.r[b.id].n; }).length;
-    var part = L.length < leaks.length ? ' <span class="mute">(pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested)</span>' : '';
+    var part = L.length < leaks.length ? '<span class="d">Pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested' + (nInc ? '; ' + nInc + ' inconclusive, not counted' : '') + '</span>' : '';
     return '<div class="ov' + (b.guard ? ' fg' : '') + '"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.config) + ' \u00b7 ' + esc((b.meta && b.meta.version) || '') + '</span>' +
-      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped' + part + '</span>' +
-      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked</span></div>';
+      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped</span>' +
+      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked</span>' + part + '</div>';
   }).join('');
 
   // Scenario filters
@@ -44,12 +46,25 @@
   var better = [];
   C.cases.forEach(function (c) {
     var f = c.r[fg.id]; if (!f) return;
-    comp.forEach(function (b) { var r = c.r[b.id]; if (!r) return;
+    comp.forEach(function (b) { var r = c.r[b.id]; if (!r || r.s === 'inconclusive') return;
       var win = c.k === 'legit' ? (r.ok / r.n > f.ok / f.n) : (c.k === 'leak' || c.k === 'residual' || c.k === 'unsupported' || c.k === 'policy') && (r.d / r.n < f.d / f.n);
       if (win) better.push(b.name + ' (' + b.config + ') beats Form Guard on ' + c.id + ': ' + c.l); });
   });
   var bx = $('#better');
   if (bx) bx.innerHTML = better.length ? '<div class="notice"><span><b>Where other browsers do better (' + better.length + ')</b><ul>' + better.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></span></div>' : (comp.length ? '<p class="caption">No measured case where a tested browser outperformed Form Guard.</p>' : '');
+  // Measured gaps: leak cases Form Guard stopped in every run while EVERY tested comparison browser
+  // (valid runs only) let the value through in every run.
+  var gx = $('#gaps');
+  if (gx && fg) {
+    var gaps = leaks.filter(function (c) {
+      var f = c.r[fg.id]; if (!f || f.d !== 0) return false;
+      var others = comp.filter(function (b) { var r = c.r[b.id]; return r && r.s !== 'inconclusive'; });
+      return others.length >= 2 && others.every(function (b) { var r = c.r[b.id]; return r.d === r.n; });
+    });
+    gx.innerHTML = gaps.length ? '<div class="notice gap"><span><b>Measured gaps in this pilot (' + gaps.length + ')</b> — cases Form Guard stopped in every run while every other tested browser delivered the value in every valid run:<ul>' +
+      gaps.map(function (c) { var nm = comp.filter(function (b) { return c.r[b.id] && c.r[b.id].s !== 'inconclusive'; }).map(function (b) { return b.name + (b.id.indexOf('brave') === 0 ? ' ' + b.detail.split(' ')[1] : ''); }); return '<li><b>' + esc(c.id) + '</b> ' + esc(c.l) + ' <span class="mute">(' + esc(nm.join(', ')) + ')</span></li>'; }).join('') +
+      '</ul>Controlled local tests with synthetic identities; not a claim about overall browser protection.</span></div>' : '';
+  }
   var hashed = /sha256|sha1|md5/i, encoded = /base64/i;
   var SCEN = [
     { id: 'unknown', name: 'Unknown third party', f: function (c) { return c.k === 'leak' && c.dc === 'unknown-3p'; } },
@@ -70,7 +85,7 @@
       var ev = C.browsers.filter(function (b) { return c.r[b.id]; }).map(function (b) {
         var r = c.r[b.id];
         var m = b.meta || {};
-        return '<li><b>' + esc(b.name) + '</b> (' + esc(b.config) + '): ' + (c.k === 'legit' ? 'worked in ' + r.ok + ' of ' + r.n + ' runs' : 'receiver logged the value in ' + r.d + ' of ' + r.n + ' runs') + '; content-verified in ' + r.v + '.' +
+        return '<li><b>' + esc(b.name) + '</b> (' + esc(b.config) + '): ' + (c.k === 'legit' ? 'worked in ' + r.ok + ' of ' + r.n + ' runs' : 'receiver logged the value in ' + r.d + ' of ' + r.n + ' runs') + '; content-verified in ' + r.v + '.' + (r.x ? ' ' + r.x + ' run(s) excluded as inconclusive.' : '') + (r.s === 'inconclusive' ? ' <b>Inconclusive:</b> ' + esc(r.why) : '') +
           '<br><span class="mute small">' + esc(m.version || '') + ' \u00b7 ' + esc(m.mode || '') + ' \u00b7 ' + esc(m.platform || '') + ' \u00b7 ' + esc(m.date || '') + ' \u00b7 commit ' + esc(m.commit || '?') + ' \u00b7 <a href="' + esc(m.raw || C.meta.raw) + '">raw evidence (' + esc(m.files || '') + '.*)</a></span></li>';
       }).join('');
       return '<div class="crow"><button class="clabel" aria-expanded="false" aria-controls="' + id + '"><b>' + esc(c.id) + '</b> ' + esc(c.l) + '</button>' +

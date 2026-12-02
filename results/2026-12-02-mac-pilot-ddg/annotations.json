@@ -1,0 +1,4 @@
+[
+  {"tag": "duckduckgo-macos-1.218.0-default-guard-off", "scenario": "newsletter", "case": "S4", "status": "inconclusive",
+   "reason": "Not a representative known-tracker test for DuckDuckGo. Its macOS tracker list (TDS v6) has facebook.net default 'ignore' and blocks only listed paths (e.g. fbevents.js, sdk.js, signals/config/); our receiver path connect.facebook.net/r/<token> matches none. Also, DuckDuckGo's rule compiler (TrackerRadarKit ContentBlockerRulesBuilder) requires 'facebook.net/' directly after the host, so the explicit :8443 port used in this run would prevent even a listed path from matching. Brave's filter rules match the whole domain regardless of port."}
+]

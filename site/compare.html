@@ -10,14 +10,15 @@
 <main id="main">
 <div class="wrap"><div class="pagehead center"><h1>How browsers handle what you type</h1>
 <p class="lede narrow">Same 60 lab cases, browser by browser. Pick a scenario.</p>
-<span class="chip warn"><i></i>Brave, Chrome and DuckDuckGo not tested yet. “Not tested” is not a failure.</span></div>
+<span class="chip warn"><i></i>Every listed browser has committed measurements. Pilot columns cover fewer cases.</span></div>
 <div class="ov-grid" id="overview"></div>
+<div id="gaps" class="rows mt20"></div>
 <div id="better" class="rows mt20"></div>
-<div class="tabs" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
+<div class="tabs scroll" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
 <div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
 <div class="rows" id="scen-rows" role="tabpanel"></div>
 <div class="rows"><details class="more"><summary>Full technical matrix (60 cases)</summary><div class="in" id="matrix"></div></details>
-<p class="caption">Measured 2026-12-01, commit <code>024e3e0</code>, 10 runs per case. Select a case to see conditions and receiver evidence. <a href="https://github.com/rashmi09-sys/form-guard/blob/main/docs/mac-benchmark.md">How the other browsers will be tested →</a></p></div>
+<p class="caption">Browser columns: macOS pilot on an M1 MacBook Air, 2 December 2026, 3 runs per case, real installed browsers (Chrome, Brave Standard and Aggressive automated with fresh profiles; DuckDuckGo by hand in its normal profile, lab on port 8443). Select a case to see each browser’s version, mode, commit and raw receiver evidence. The full 60-case matrix (10 runs, Linux) is on the <a href="research.html">Research</a> page. <a href="https://github.com/rashmi09-sys/form-guard/blob/main/docs/browser-benchmark-2026-12-02.md">Method, conditions and caveats →</a></p></div>
 <noscript><p class="center">This page needs JavaScript. The same numbers are in <a href="https://github.com/rashmi09-sys/form-guard/blob/main/results/2026-12-01-linux-v2/summary.md">summary.md</a>.</p></noscript>
 </div></main>
 <footer><div class="wrap"><span>Form Guard is independent privacy research. Not affiliated with or endorsed by DuckDuckGo. This site loads nothing from third parties and runs no analytics.</span>
