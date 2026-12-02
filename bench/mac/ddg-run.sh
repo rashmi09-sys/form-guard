@@ -20,7 +20,7 @@ stop_server() {
 package_results() {
   [ -f ~/Desktop/mac-pilot-ddg.zip ] && return 0
   ls "$OUT"/*.jsonl >/dev/null 2>&1 || return 0
-  package_results
+  (cd "$(dirname "$OUT")" && zip -qr ~/Desktop/mac-pilot-ddg.zip "$(basename "$OUT")") && echo "Saved ~/Desktop/mac-pilot-ddg.zip"
 }
 cleanup() { trap - EXIT INT TERM; stop_server; package_results; ./bench/mac/teardown.sh; }
 trap cleanup EXIT
