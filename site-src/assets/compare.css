@@ -34,3 +34,4 @@
   .cell small{display:block}
 }
 @media(max-width:760px){.tabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:28px -24px 14px;padding:0 24px 6px;scrollbar-width:none}.tabs button{flex:none}}
+.si.lx{outline:1.5px dashed #8B847B;outline-offset:2px}

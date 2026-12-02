@@ -93,7 +93,7 @@ npm run privacy                            # R1–R5: the guard must not become 
 
 Set `CHROME=/path/to/chrome` if Chrome isn't at `/usr/bin/google-chrome`.
 
-**DuckDuckGo, Brave and branded Chrome** are compared on macOS with `docs/mac-benchmark.md`. Brave and Chrome are automated; DuckDuckGo uses a scripted manual protocol. No competitive claim is made before those results are committed.
+**DuckDuckGo, Brave and branded Chrome** are compared on macOS with `docs/mac-benchmark.md`. Brave and Chrome are automated; DuckDuckGo uses a scripted manual protocol. The pilot results are committed and summarised above; they cover 2 scenarios and are not a general comparison.
 
 ## Layout
 

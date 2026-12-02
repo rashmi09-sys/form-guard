@@ -121,6 +121,7 @@ def tag_meta(d, tag, summ):
                 platform=m.get('platform', 'macOS' if 'mac' in d else ''), raw=f"{GH}/tree/main/results/{os.path.basename(d.rstrip('/'))}", files=tag)
 cols = {ON: dict(S=S[ON], meta=dict(version=BROWSER, date=DATE, commit=COMMIT, mode='automated, headless, fresh profile', platform=META['platform'], raw=RAW, files=ON)),
         OFF: dict(S=S[OFF], meta=dict(version=BROWSER, date=DATE, commit=COMMIT, mode='automated, headless, fresh profile', platform=META['platform'], raw=RAW, files=OFF))}
+LINUX = {k: dict(v) for k, v in cols.items()}   # full Linux matrix, kept for cases the Mac pilot did not run
 for d in dirs[1:]:
     p = os.path.join(d, 'summary.json')
     if not os.path.exists(p): continue
@@ -141,6 +142,10 @@ for c in S[OFF]['cases']:
     for cid, v in cols.items():
         for oc in v['S']['cases']:
             if (oc['scenario'], oc['id']) == k: r[cid] = res(oc)
+    for cid in (ON, OFF):   # Mac pilot columns fall back to the full Linux matrix, marked as such
+        if cid not in r and LINUX[cid]['S'] is not cols[cid]['S']:
+            for oc in LINUX[cid]['S']['cases']:
+                if (oc['scenario'], oc['id']) == k: r[cid] = dict(res(oc), lx=1)
     cases.append(dict(s=c['scenario'], id=c['id'], k=c['kind'], l=c['label'], t=c.get('transport', ''), dc=c.get('destClass', ''), r=r))
 CMP = dict(browsers=[dict(id=b[0], name=b[1], detail=b[2], guard=b[3], config=CONFIG.get(b[0], ''), meta=cols[b[0]]['meta'] if b[0] in cols else None) for b in BROWSERS], cases=cases,
            groups=[dict(k='leak', title='Attempts to send what you typed', note='Each should be stopped. “Protection confirmed” means no receiver logged the value in any run.'),
@@ -148,6 +153,7 @@ CMP = dict(browsers=[dict(id=b[0], name=b[1], detail=b[2], guard=b[3], config=CO
                    dict(k='unsupported', title='Transports Form Guard does not cover', note='Never counted as protection, even where a request happened to be stopped.'),
                    dict(k='policy', title='Allowed on purpose by a stated rule', note='Delivered by design; the rule is documented and the trade-off is explained in the research.'),
                    dict(k='residual', title='Known weakness', note='A measured bypass of the user-clicked-link rule.')],
+           linuxMeta={k: v['meta'] for k, v in LINUX.items()},
            meta=dict(conditions=f"{RUNS} runs per scenario, headless, Linux x64, synthetic identities, local receivers via host mapping, commit {COMMIT}, {DATE}.", raw=RAW, dir=DIRNAME))
 
 # ---------- shared chrome ----------
@@ -240,10 +246,10 @@ def tbl(kind, verb, legit=False):
 pm = lambda k: PM.get(k, {}).get('median_us')
 priv_rows = ''.join(f"<li>{ico('check' if r.get('pass') else 'cross')}<span><b>{e(r.get('id'))}</b> {e(r.get('name', r.get('title', '')))} <span class='mute small'>({e(r.get('detail', ''))})</span></span></li>" for r in (PR.get('results') or PR.get('checks') or []))
 v1_note = (f"<p class='mute small'>An earlier run (v1) reported {V1['lk_on'][0]}/{V1['lk_on'][1]} leaks with protection and {V1['lg_on'][0]}/{V1['lg_on'][1]} working functions. It used fewer scenarios and two bugs were fixed afterwards (SSO navigation and a same-destination race), so v2 above is the source of truth. Both are in <a href='{GH}/tree/main/results'>results/</a>.</p>" if V1 else '')
-TOC = [('question', 'Question'), ('threat', 'Threat model'), ('method', 'Method'), ('versions', 'Versions'), ('results', 'Results'), ('receiver', 'Receiver evidence'), ('compat', 'Compatibility'), ('errors', 'False positives & negatives'), ('perf', 'Performance'), ('unsupported', 'Unsupported'), ('bypasses', 'Known bypasses'), ('privacy', 'Guard privacy'), ('reproduce', 'Reproduce'), ('raw', 'Raw evidence'), ('cases', 'All cases')]
+TOC = [('question', 'Question'), ('threat', 'Threat model'), ('method', 'Method'), ('versions', 'Versions'), ('results', 'Linux full matrix'), ('pilot', 'macOS browser pilot'), ('trc', 'Tracker Radar Collector'), ('receiver', 'Receiver evidence'), ('compat', 'Compatibility'), ('errors', 'False positives & negatives'), ('perf', 'Performance'), ('unsupported', 'Unsupported'), ('bypasses', 'Known bypasses'), ('privacy', 'Guard privacy'), ('reproduce', 'Reproduce'), ('raw', 'Raw evidence'), ('cases', 'All cases')]
 pages['research.html'] = page('research.html', 'Research · Form Guard', 'Research question, threat model, method, measured results, failures and reproduction steps.', f'''
 <div class="wrap narrow doc"><div class="pagehead"><span class="eyebrow"><i></i>Engineering evidence</span>
-<h1>Research</h1><p class="lede">Everything behind the claims: what was tested, how, what worked, what didn’t, and how to check it yourself.</p>
+<h1>Research</h1><p class="lede">Everything behind the claims: what was tested, how, what worked, what didn’t, and how to check it yourself. Three separate pieces of evidence: the full Linux matrix (Form Guard on and off), a smaller macOS pilot with real installed browsers, and a Tracker Radar Collector integration.</p>
 <ul class="toc">{''.join(f'<li><a href="#{a}">{n}</a></li>' for a, n in TOC)}</ul></div>
 
 <section id="question"><h2>Research question</h2>
@@ -262,14 +268,54 @@ pages['research.html'] = page('research.html', 'Research · Form Guard', 'Resear
 <li><b>Trusted input</b>: typing and clicks are delivered as real browser input events, and clicks are verified, so submit handlers see genuine user activation.</li>
 <li><b>Paired runs</b>: identical scenarios with the guard off and on, {RUNS} runs each. Harness errors: {HERR}.</li></ul></section>
 
-<section id="versions"><h2>Browser and environment</h2>
+<section id="versions"><h2>Browser and environment (full matrix)</h2>
 <dl class="kv"><dt>Browser</dt><dd>{e(BROWSER)}, headless</dd><dt>Platform</dt><dd>{e(META['platform'])}, {e(META['cpu'])}</dd><dt>Runtime</dt><dd>Node {e(META['node'])}</dd><dt>Code</dt><dd>commit <code>{COMMIT}</code>, {DATE}</dd>
-<dt>DuckDuckGo, Brave, Chrome</dt><dd>Not yet tested. The macOS protocol is ready in <a href="{GH}/blob/main/docs/mac-benchmark.md">docs/mac-benchmark.md</a>.</dd></dl></section>
+<dt>Other browsers</dt><dd>Chrome, Brave (Standard and Aggressive) and DuckDuckGo: macOS pilot only, see <a href="#pilot">below</a>.</dd></dl></section>
 
-<section id="results"><h2>Measured results</h2>
+<section id="results"><h2>Full matrix results (Linux, Chromium with and without Form Guard)</h2>
+<p class="mute small">All {NSCEN} scenarios, {RUNS} runs each, commit <code>{COMMIT}</code>, {DATE}. Form Guard and an unprotected Chromium only; no other browser is in this matrix.</p>
 <div class="card my"><div class="result-line"><span class="figure-num g">{LK_ON}/{NLK}</span><p>in-scope leak attempts delivered with Form Guard (without: {LK_OFF}/{NLK}). With zero deliveries in {NLK} attempts, the 95% upper confidence bound (Wilson) is {UP_LEAK:.1f}%.</p></div>
 <div class="result-line"><span class="figure-num">{LG_ON}/{NLG}</span><p>legitimate functions worked with Form Guard (without: {LG_OFF}/{NLG}).</p></div></div>
 <p>This is not “100% protection against tracking”. It means none of the in-scope attempts in these {len([c for c in S[ON]['cases'] if c['kind']=='leak'])} controlled cases got through. Real sites will do things these pages don’t.</p>{v1_note}</section>
+
+
+<section id="pilot"><h2>macOS browser pilot (real installed browsers)</h2>
+<p>A smaller, separate experiment on a MacBook Air M1 (macOS 26.5.2), 2 December 2026: the newsletter and phone scenarios only, 11 disclosure cases and 2 legitimate submissions, 3 runs each, synthetic identities, receiver-side evidence. It is a pilot, not a general browser comparison.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="macOS pilot results"><table class="tbl"><thead><tr><th>Browser and configuration</th><th class=n>Disclosures stopped</th><th class=n>Legitimate submissions worked</th></tr></thead><tbody>
+<tr><td>Chromium + Form Guard (research build)</td><td class=n>33/33</td><td class=n>6/6</td></tr>
+<tr><td>Chromium, no protection (Chrome for Testing 158.0.8127.91)</td><td class=n>0/33</td><td class=n>6/6</td></tr>
+<tr><td>Chrome 158.0.8127.89, default settings</td><td class=n>0/33</td><td class=n>6/6</td></tr>
+<tr><td>Brave 1.100.59, Shields Standard (default)</td><td class=n>3/33</td><td class=n>6/6</td></tr>
+<tr><td>Brave 1.100.59, Shields Aggressive</td><td class=n>12/33</td><td class=n>6/6</td></tr>
+<tr><td>DuckDuckGo 1.218.0, default protections (manual)</td><td class=n>0/30 + 1 case inconclusive</td><td class=n>6/6</td></tr>
+</tbody></table></div>
+<ul><li><b>Same-origin hashed email (S3).</b> A SHA-256 of the typed email sent to the form’s own origin before submission reached the receiver in every run in Chrome, both Brave modes and DuckDuckGo; Form Guard stopped it in every run. Destination lists cannot see this by design; it is not a defect in those browsers.</li>
+<li><b>Where other browsers already protect.</b> Brave Standard and Aggressive stopped the known-tracker case (S4). Brave Aggressive also stopped the three first-party collector cases (S2, S7a, S8b), probably through a generic rule on the <code>collect.</code> hostname used by our test page; the rule was not identified.</li>
+<li><b>DuckDuckGo’s known-tracker case is inconclusive, not a failure.</b> Its macOS tracker list blocks only specific <code>facebook.net</code> paths (for example <code>fbevents.js</code>), and our receiver path matched none; its rule compiler also needs <code>/</code> right after the host, so the explicit <code>:8443</code> port used in that run would stop even a listed path from matching. The case is excluded from DuckDuckGo’s denominator. A representative re-test (port 443, listed URL) was not run.</li>
+<li><b>Exclusions.</b> One Brave Aggressive phone run was excluded (the experimenter typed into the field during automation) and replaced by a single re-run; the original rows are kept.</li>
+<li><b>Different conditions.</b> Chrome, Brave and Chromium were automated with fresh profiles; DuckDuckGo was driven by hand in its normal profile, with a temporary hosts-file entry and test certificate, both removed and verified afterwards.</li></ul>
+<p><a href="compare.html">Case-by-case comparison</a> · <a href="{GH}/blob/main/docs/browser-benchmark-2026-12-02.md">method and caveats</a> · raw evidence: <a href="{GH}/tree/main/results/2026-12-02-mac-pilot">automated browsers</a>, <a href="{GH}/tree/main/results/2026-12-02-mac-pilot-ddg">DuckDuckGo</a></p></section>
+
+<section id="trc"><h2>Tracker Radar Collector integration</h2>
+<p>The matcher also runs as <code>FormLeakCollector</code> in a fork of DuckDuckGo’s open-source Tracker Radar Collector (based on upstream <code>fa45ed0</code>), so a crawler can find pre-submission disclosures on authorised test sites. It is a research fork: not submitted upstream, and Tracker Radar Detector does not read its output.</p>
+<dl class="kv"><dt>Implementation</dt><dd><a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/collectors/FormLeakCollector.js"><code>collectors/FormLeakCollector.js</code></a>, <a href="https://github.com/rashmi09-sys/tracker-radar-collector/tree/form-leak-collector/collectors/FormLeak"><code>FormLeak/matcher.js, receivers.js, synthetic.js</code></a>; registered through <code>main.js</code>; three opt-in CLI options</dd>
+<dt>Safety</dt><dd>Off by default; types only on allowed test hosts; never submits; unique synthetic identity per crawl; bounded memory; no identifiers, hashes, bodies or query strings in its output</dd>
+<dt>Output</dt><dd><code>data.formLeak</code>: identifier kind, receiver relation (same-origin, same-site via the public suffix list, cross-site), known tracker only from a supplied list, transport, transforms, phase; evidence is “identifier transmitted”, not a claim of tracking purpose</dd>
+<dt>Tests</dt><dd><a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/tests/collectors/formLeakMatcher.test.js">matcher</a> and <a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/tests/collectors/FormLeakCollector.test.js">collector</a> unit tests (upstream fake-CDP style); an <a href="https://github.com/rashmi09-sys/tracker-radar-collector/tree/form-leak-collector/tests/integration">integration test</a> with real Chromium (sandbox enabled) and a receiver-side oracle</dd></dl>
+<div class="scroll" tabindex="0" role="region" aria-label="Collector measurements"><table class="tbl"><thead><tr><th>Measurement</th><th class=n>Result</th></tr></thead><tbody>
+<tr><td>Fixture disclosures found, two concurrent crawls (10 cases each)</td><td class=n>20/20, 0 false positives</td></tr>
+<tr><td>Negative controls (value-free requests)</td><td class=n>0 findings</td></tr>
+<tr><td>CLI demonstration (upstream <code>npm run crawl</code>)</td><td class=n>10/10 receiver-verified cases found</td></tr>
+<tr><td>Upstream lint, type-check, mocha (52), unit tests</td><td class=n>no new failures</td></tr>
+<tr><td>Upstream integration tests needing a public test site</td><td class=n>5 fail before and after (site unreachable from our sandbox)</td></tr>
+<tr><td>Crawl time on a page with a form, opt-in vs off</td><td class=n>5.05–5.15 s vs 1.59–1.60 s</td></tr>
+<tr><td>Matcher scan, 2 KB random payloads (Node 24)</td><td class=n>0.09 ms mean per request</td></tr>
+<tr><td>Matcher scan, maximal 256 KiB body</td><td class=n>21 ms</td></tr>
+</tbody></table></div>
+<p>The extra crawl time is mostly a configurable 3-second settle wait. Chromium memory was not measured. Fixture results show the mechanism works and fails safely; they are not a measurement of real websites. Prior work: Leaky Forms (Senol et al., USENIX Security 2022) built a fork of an older version of this crawler with better field detection and more transformations.</p>
+<pre tabindex="0"><code>npm run crawl -- -u "http://shop.localhost:8765/leak?run=CLI" -o ./out -d formLeak -f \
+  --form-leak-synthetic --form-leak-allowed-hosts "*.localhost" --form-leak-trackers trackers.txt</code></pre>
+<p><a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/docs/form-leak/DESIGN.md">Design document</a> · <a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/docs/form-leak/demo-output.json">CLI output</a> · <a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/docs/form-leak/demo-oracle.json">its receiver-side ground truth</a> · <a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/docs/form-leak/integration-report.json">integration report</a></p></section>
 
 <section id="receiver"><h2>Independent receiver-side evidence</h2>
 <p>The browser’s own view isn’t trusted to grade itself. Every count above comes from what the receiving servers logged and verified. {'Every delivery was content-verified by the receiver.' if verified_ok else 'Some deliveries could not be content-verified; see summary.md.'} Form Guard’s own log is used only to explain decisions, and it records rules and transformation names, never values.</p>
@@ -319,17 +365,21 @@ npm run demo                              # live: receivers, unprotected and pro
 node bench/run.ts --guard off --runs 10   # Leak Lab, all scenarios
 node bench/run.ts --guard on  --runs 10
 python3 bench/analyse.py results/&lt;dir&gt;     # summary from receiver evidence
-npm run privacy                           # R1–R5 privacy regression</code></pre></section>
+npm run privacy                           # R1–R5 privacy regression
+# macOS browser pilot (see docs/mac-benchmark.md)
+RUNS=3 SCENARIOS=newsletter,phone OUT=results/&lt;date&gt;-mac-pilot ./bench/mac/run-automated.sh
+./bench/mac/ddg-run.sh                    # DuckDuckGo, by hand; restores the Mac afterwards</code></pre></section>
 
 <section id="raw"><h2>Raw evidence</h2>
 <ul><li><a href="{RAWF}/summary.md">summary.md</a> and <a href="{RAWF}/summary.json">summary.json</a>: per-case counts</li>
 <li><a href="{RAWF}/{OFF}.raw-arrivals.jsonl">Receiver log, no protection</a> · <a href="{RAWF}/{ON}.raw-arrivals.jsonl">receiver log, Form Guard</a></li>
 <li><a href="{RAWF}/{ON}.guard-log.jsonl">Form Guard decision log</a> (value-free)</li>
-<li><a href="{RAWF}/perf-matcher.json">perf-matcher.json</a> · <a href="{RAWF}/perf-pageload.json">perf-pageload.json</a> · <a href="{RAWF}/privacy-regression.json">privacy-regression.json</a></li></ul>
+<li><a href="{RAWF}/perf-matcher.json">perf-matcher.json</a> · <a href="{RAWF}/perf-pageload.json">perf-pageload.json</a> · <a href="{RAWF}/privacy-regression.json">privacy-regression.json</a></li>
+<li>macOS pilot: <a href="{GH}/tree/main/results/2026-12-02-mac-pilot">automated browsers</a> (with <code>exclusions.json</code>) · <a href="{GH}/tree/main/results/2026-12-02-mac-pilot-ddg">DuckDuckGo</a> (with <code>annotations.json</code>)</li></ul>
 <p class="mute small">Logs contain only synthetic identities generated for each run.</p></section>
 
 <section id="cases"><h2>All {NCASES} cases</h2>
-<p>The same per-case numbers, browser by browser and with receiver evidence for each case, are in the <a href="compare.html">scenario-level comparison</a>. Groups: 36 leaks that should be stopped (Form Guard: 0 of 36 cases delivered), 18 functions that should keep working (17 of 18 work; C11 doesn’t), 2 unsupported transports (A7a WebSocket delivered; A7b worker stopped but not claimed), 3 allowed by a stated policy rule (A1c, A4c, A5x) and 1 known weakness (A8a).</section>
+<p>Per-case numbers with receiver evidence are in the <a href="compare.html">scenario-level comparison</a>: its browser columns are the macOS pilot; for cases outside the pilot, Form Guard and Chromium show this Linux matrix (marked dashed). Groups: 36 leaks that should be stopped (Form Guard: 0 of 36 cases delivered), 18 functions that should keep working (17 of 18 work; C11 doesn’t), 2 unsupported transports (A7a WebSocket delivered; A7b worker stopped but not claimed), 3 allowed by a stated policy rule (A1c, A4c, A5x) and 1 known weakness (A8a).</p></section>
 </div>''')
 
 ARCH = '''<svg viewBox="0 0 760 400" role="img" aria-labelledby="ar-t ar-d"><title id="ar-t">Proposed architecture</title>
@@ -432,12 +482,12 @@ pages['index.html'] = page('index.html', 'Form Guard · You didn’t submit it. 
 </div></div></section>
 
 <section><div class="wrap">
-<div class="sec-head"><h2>What we measured</h2><p class="lede">Controlled test pages with made-up identities. Each scenario ran {RUNS} times in Chromium.</p></div>
+<div class="sec-head"><h2>What we measured</h2><p class="lede">Full test matrix: controlled test pages with made-up identities, each scenario {RUNS} times in Chromium on Linux. Other browsers were compared in a smaller macOS pilot: see <a href="compare.html">Compare</a>.</p></div>
 <div class="results">
 <div class="metric"><h3>Leak attempts that reached a receiver</h3>{BAR('Without Form Guard', '100%', LK_OFF)}{BAR('With Form Guard', '0%', LK_ON, 'g', 'g')}<p class="small mute">Out of {NLK} attempts each.</p></div>
 <div class="metric"><h3>Site features that still worked</h3>{BAR('Without Form Guard', '100%', f'{LG_OFF}/{NLG}', 'n')}{BAR('With Form Guard', f'{100*LG_ON/NLG:.1f}%', f'{LG_ON}/{NLG}', 'g', 'g')}<p class="small mute">One kind of button-only signup breaks. <a href="research.html#compat">Why →</a></p></div>
 </div>
-<p class="caption">Lab pages, not real websites. Not yet compared with other browsers. Only emails and phone numbers typed into forms.</p>
+<p class="caption">Lab pages, not real websites. Other browsers: an 11-case macOS pilot, not a general comparison. Only emails and phone numbers typed into forms.</p>
 </div></section>
 
 <section class="tight-top"><div class="wrap duo">
@@ -485,7 +535,7 @@ pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard',
 <div id="gaps" class="rows mt20"></div>
 <div id="better" class="rows mt20"></div>
 <div class="tabs scroll" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
-<div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6.3a2 2 0 1 1 2.7 1.9c-.5.2-.7.5-.7 1v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12" r="1.1" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
+<div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6.3a2 2 0 1 1 2.7 1.9c-.5.2-.7.5-.7 1v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12" r="1.1" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span><span><span class="si ok lx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Dashed: from the full Linux matrix (Form Guard and Chromium only; not part of the Mac pilot)</span></div>
 <div class="rows" id="scen-rows" role="tabpanel"></div>
 <div class="rows"><details class="more"><summary>Full technical matrix ({NCASES} cases)</summary><div class="in" id="matrix"></div></details>
 <p class="caption">Browser columns: macOS pilot on an M1 MacBook Air, 2 December 2026, 3 runs per case, real installed browsers (Chrome, Brave Standard and Aggressive automated with fresh profiles; DuckDuckGo by hand in its normal profile, lab on port 8443). Select a case to see each browser’s version, mode, commit and raw receiver evidence. The full {NCASES}-case matrix ({RUNS} runs, Linux) is on the <a href="research.html">Research</a> page. <a href="{GH}/blob/main/docs/browser-benchmark-2026-12-02.md">Method, conditions and caveats →</a></p></div>

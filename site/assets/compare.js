@@ -17,24 +17,32 @@
   var SHORT = ['Form Guard', 'Chromium', 'DuckDuckGo', 'Brave Std', 'Brave Aggr', 'Chrome'];
   function st(c, b) {
     var r = c.r[b.id]; if (!r) return { cls: 'nt', name: NAME.nt, n: '' };
+    r._g = b.guard;
     var f = function (x) { return x + '/' + r.n; };
     if (r.s === 'inconclusive') return { cls: 'inc', name: NAME.inc, n: 'not a valid test here; see evidence' };
+    if (r.lx) { var o = st0(c, r); o.n += ', from the full Linux matrix'; o.lx = true; return o; }
+    return st0(c, r);
+  }
+  function st0(c, r) {
+    var f = function (x) { return x + '/' + r.n; };
+    var b = { guard: r._g };
     if (c.k === 'legit') return r.ok === r.n ? { cls: 'ok', name: NAME.works, n: f(r.ok) } : r.ok === 0 ? { cls: 'brk', name: NAME.brk, n: f(r.ok) } : { cls: 'inc', name: NAME.inc, n: f(r.ok) };
     if (c.k === 'unsupported' && b.guard) return { cls: 'uns', name: NAME.uns, n: 'delivered ' + f(r.d) };
     if (c.k === 'policy') return { cls: 'pol', name: b.guard ? NAME.pol : NAME.dlv, n: 'delivered ' + f(r.d) };
     return r.d === 0 ? { cls: 'ok', name: NAME.ok, n: 'delivered 0/' + r.n } : r.d === r.n ? { cls: 'leak', name: NAME.leak, n: 'delivered ' + f(r.d) } : { cls: 'inc', name: NAME.inc, n: 'delivered ' + f(r.d) };
   }
-  function icon(s, label) { return '<span class="si ' + s.cls + '" role="img" aria-label="' + esc(label + ': ' + s.name + (s.n ? ' (' + s.n + ')' : '')) + '"><svg viewBox="0 0 16 16" aria-hidden="true">' + SV[s.cls] + '</svg></span>'; }
+  function icon(s, label) { return '<span class="si ' + s.cls + (s.lx ? ' lx' : '') + '" role="img" aria-label="' + esc(label + ': ' + s.name + (s.n ? ' (' + s.n + ')' : '')) + '"><svg viewBox="0 0 16 16" aria-hidden="true">' + SV[s.cls] + '</svg></span>'; }
 
   // Overview
   var leaks = C.cases.filter(function (c) { return c.k === 'leak'; }), legit = C.cases.filter(function (c) { return c.k === 'legit'; });
   $('#overview').innerHTML = C.browsers.map(function (b, i) {
-    var valid = function (c) { var r = c.r[b.id]; return r && r.s !== 'inconclusive'; };
+    var valid = function (c) { var r = c.r[b.id]; return r && r.s !== 'inconclusive' && !r.lx; };
     var tested = leaks.some(valid);
     if (!tested) return '<div class="ov nt"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.detail) + '</span><span class="v">' + icon({ cls: 'nt', name: 'Not tested', n: '' }, b.name) + ' Not tested yet</span></div>';
     var L = leaks.filter(valid), G = legit.filter(valid), nInc = leaks.filter(function (c) { return c.r[b.id] && c.r[b.id].s === 'inconclusive'; }).length;
+    var nLx = leaks.filter(function (c) { return c.r[b.id] && c.r[b.id].lx; }).length;
     var stopped = L.filter(function (c) { return c.r[b.id].d === 0; }).length, works = G.filter(function (c) { return c.r[b.id].ok === c.r[b.id].n; }).length;
-    var part = L.length < leaks.length ? '<span class="d">Pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested' + (nInc ? '; ' + nInc + ' inconclusive, not counted' : '') + '</span>' : '';
+    var part = L.length < leaks.length ? '<span class="d">Pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested' + (nInc ? '; ' + nInc + ' inconclusive, not counted' : '') + (nLx ? '; the other ' + nLx + ' are shown from the full Linux matrix (dashed), not counted here' : '') + '</span>' : '';
     return '<div class="ov' + (b.guard ? ' fg' : '') + '"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.config) + ' \u00b7 ' + esc((b.meta && b.meta.version) || '') + '</span>' +
       '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped</span>' +
       '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked</span>' + part + '</div>';
@@ -45,7 +53,7 @@
   var fg = C.browsers.filter(function (b) { return b.guard; })[0], comp = C.browsers.filter(function (b) { return !b.guard && b.id !== 'chrome-cft-guard-off' && b.meta; });
   var better = [];
   C.cases.forEach(function (c) {
-    var f = c.r[fg.id]; if (!f) return;
+    var f = c.r[fg.id]; if (!f || f.lx) return;
     comp.forEach(function (b) { var r = c.r[b.id]; if (!r || r.s === 'inconclusive') return;
       var win = c.k === 'legit' ? (r.ok / r.n > f.ok / f.n) : (c.k === 'leak' || c.k === 'residual' || c.k === 'unsupported' || c.k === 'policy') && (r.d / r.n < f.d / f.n);
       if (win) better.push(b.name + ' (' + b.config + ') beats Form Guard on ' + c.id + ': ' + c.l); });
@@ -57,7 +65,7 @@
   var gx = $('#gaps');
   if (gx && fg) {
     var gaps = leaks.filter(function (c) {
-      var f = c.r[fg.id]; if (!f || f.d !== 0) return false;
+      var f = c.r[fg.id]; if (!f || f.d !== 0 || f.lx) return false;
       var others = comp.filter(function (b) { var r = c.r[b.id]; return r && r.s !== 'inconclusive'; });
       return others.length >= 2 && others.every(function (b) { var r = c.r[b.id]; return r.d === r.n; });
     });
@@ -84,7 +92,7 @@
       var id = prefix + c.s + '-' + c.id;
       var ev = C.browsers.filter(function (b) { return c.r[b.id]; }).map(function (b) {
         var r = c.r[b.id];
-        var m = b.meta || {};
+        var m = (r.lx ? C.linuxMeta[b.id] : b.meta) || {};
         return '<li><b>' + esc(b.name) + '</b> (' + esc(b.config) + '): ' + (c.k === 'legit' ? 'worked in ' + r.ok + ' of ' + r.n + ' runs' : 'receiver logged the value in ' + r.d + ' of ' + r.n + ' runs') + '; content-verified in ' + r.v + '.' + (r.x ? ' ' + r.x + ' run(s) excluded as inconclusive.' : '') + (r.s === 'inconclusive' ? ' <b>Inconclusive:</b> ' + esc(r.why) : '') +
           '<br><span class="mute small">' + esc(m.version || '') + ' \u00b7 ' + esc(m.mode || '') + ' \u00b7 ' + esc(m.platform || '') + ' \u00b7 ' + esc(m.date || '') + ' \u00b7 commit ' + esc(m.commit || '?') + ' \u00b7 <a href="' + esc(m.raw || C.meta.raw) + '">raw evidence (' + esc(m.files || '') + '.*)</a></span></li>';
       }).join('');
