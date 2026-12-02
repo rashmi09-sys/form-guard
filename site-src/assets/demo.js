@@ -1,115 +1,102 @@
-// Replays ONE recorded Leak Lab run. It does not run Form Guard, makes no network
-// requests and reads no visitor input. Data: window.FG_DEMO (generated from results/).
+// Replays ONE recorded Leak Lab run on both sides at once. It does not run Form Guard,
+// makes no network requests and reads no visitor input. Data: window.FG_DEMO (from results/).
 (function () {
   var D = window.FG_DEMO; if (!D) return;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var mode = 'off', timers = [], running = false;
-  var input = $('#sim-input'), btn = $('#sub-btn'), thanks = $('#thanks'), list = $('#events'), panel = $('#panel'), play = $('#play');
+  var CAT = { intended: 'news', pixel: 'ads', unknown: 'analytics', same: 'collector', first: 'collector' };
+  var NAME = { news: 'Newsletter service', ads: 'Advertising company', analytics: 'Analytics service', collector: 'Website’s data collector' };
+  var timers = [], play = $('#play'), status = $('#status');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function at(ms, fn) { if (reduce) fn(); else timers.push(setTimeout(fn, ms)); }
   var ICON = {
-    shieldOk: '<svg class="shield" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#E3F3E8"/><path d="M26 11l12 4.5v9.3c0 8-5.1 13.7-12 16.2-6.9-2.5-12-8.2-12-16.2v-9.3z" fill="#2E8A55"/><path d="M20.5 26.2l3.8 3.8 7.4-7.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    shieldWarn: '<svg class="shield" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#FCEBE3"/><path d="M26 11l12 4.5v9.3c0 8-5.1 13.7-12 16.2-6.9-2.5-12-8.2-12-16.2v-9.3z" fill="#DE5833"/><path d="M26 19v8.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><circle cx="26" cy="32.2" r="1.8" fill="#fff"/></svg>',
-    shieldIdle: '<svg class="shield" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#F3EDE5"/><path d="M26 11l12 4.5v9.3c0 8-5.1 13.7-12 16.2-6.9-2.5-12-8.2-12-16.2v-9.3z" fill="#B9B0A4"/></svg>',
-    ok: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#E3F3E8"/><path d="M6 10.2l2.7 2.7L14 7.6" fill="none" stroke="#226B41" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    stop: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#E3F3E8"/><path d="M6.5 10h7" stroke="#226B41" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    warn: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FCEBE3"/><path d="M10 5.5v5.5" stroke="#B8401F" stroke-width="2.2" stroke-linecap="round"/><circle cx="10" cy="14.3" r="1.3" fill="#B8401F"/></svg>'
+    ok: '<span class="si ok"><svg viewBox="0 0 16 16"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>',
+    stop: '<span class="si ok"><svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>',
+    leak: '<span class="si leak"><svg viewBox="0 0 16 16"><path d="M8 4v5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="8" cy="12" r="1.3" fill="currentColor"/></svg></span>'
   };
 
-  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
-  function at(ms, fn) { if (reduce) fn(); else timers.push(setTimeout(fn, ms)); }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // Inspect lists (always available, independent of the animation)
+  ['off', 'on'].forEach(function (side) {
+    var ol = $('#ev-' + side); if (!ol) return;
+    ol.innerHTML = D[side].map(function (e) {
+      var cat = CAT[e.lane], icon = e.kind === 'legit' ? ICON.ok : e.kind === 'blocked' ? ICON.stop : ICON.leak;
+      var verdict = e.kind === 'legit' ? 'Delivered (your signup)' : e.kind === 'blocked' ? 'Stopped in the browser' : 'Reached the receiver';
+      return '<li><details><summary>' + icon + '<span><b>' + esc(NAME[cat]) + '</b><span class="sub">' + verdict + ' · ' + (e.pre ? 'before' : 'after') + ' Subscribe · ' + esc(e.enc.join(', ')) + '</span></span></summary>' +
+        '<dl class="kv"><dt>Destination</dt><dd><code>' + esc(e.host) + '</code></dd><dt>Transport</dt><dd>' + esc(e.transport) + '</dd><dt>Form of the email</dt><dd>' + esc(e.enc.join(', ')) + '</dd><dt>Timing</dt><dd>+' + e.ms + ' ms after the first request</dd>' +
+        '<dt>' + (side === 'off' ? 'Receiver log' : 'Guard log') + '</dt><dd><code class="blk">' + esc(e.evidence) + '</code>' + (e.note ? esc(e.note) : '') + '</dd></dl></details></li>';
+    }).join('');
+  });
 
   function reset() {
-    clearTimers(); running = false;
-    input.innerHTML = '<span class="ph">you@example.test</span>'; input.classList.remove('focus');
-    thanks.classList.remove('show'); btn.classList.remove('press');
+    timers.forEach(clearTimeout); timers = [];
     document.querySelectorAll('.pkt').forEach(function (p) { p.remove(); });
-    document.querySelectorAll('.rcv').forEach(function (r) { r.classList.remove('got'); r.querySelector('.cnt').textContent = '0'; });
-    document.querySelectorAll('.edge').forEach(function (e) { e.classList.remove('hit'); });
-    list.innerHTML = '';
-    $('#empty').hidden = false;
-    renderPanel('idle');
-    play.querySelector('span').textContent = 'Play the recorded test';
+    document.querySelectorAll('.pane').forEach(function (p) {
+      $('.fld', p).innerHTML = '<span class="ph">you@example.test</span>'; $('.fld', p).classList.remove('focus');
+      $('.thx', p).classList.remove('show'); $('.edge', p).classList.remove('hit'); $('.sum', p).textContent = '';
+      p.querySelectorAll('.rc').forEach(function (r) { r.classList.remove('got'); $('.cnt', r).textContent = '0'; });
+    });
   }
 
-  function renderPanel(state) {
-    var ev = D[mode], leaks = ev.filter(function (e) { return e.kind !== 'legit'; });
-    var hosts = {}; leaks.forEach(function (e) { hosts[e.host] = 1; });
-    var nh = Object.keys(hosts).length, pre = leaks.filter(function (e) { return e.pre; }).length;
-    var h;
-    if (state === 'idle') h = ICON.shieldIdle + '<h3>Ready to replay</h3><p class="hint">' + (mode === 'on' ? 'Recorded with Form Guard running in Chromium.' : 'Recorded in the same Chromium, with no protection.') + ' Press play to watch what the receiving servers saw.</p>';
-    else if (state === 'running') h = ICON.shieldIdle + '<h3>Replaying…</h3><p class="hint">Watch the lanes on the right.</p>';
-    else if (mode === 'on') h = ICON.shieldOk + '<h3>Your email stayed private in this test.</h3><p class="hint">Recorded run, Chromium + Form Guard research build</p><ul>' +
-      '<li>' + ICON.stop + '<span><b>' + leaks.length + ' unintended disclosures blocked</b> before they left the browser</span></li>' +
-      '<li>' + ICON.ok + '<span>Your newsletter signup still worked</span></li>' +
-      '<li>' + ICON.ok + '<span>Hashed and encoded copies were caught too</span></li></ul>';
-    else h = ICON.shieldWarn + '<h3>Your email reached ' + nh + ' receivers you didn’t choose.</h3><p class="hint">Recorded run, same Chromium without protection</p><ul>' +
-      '<li>' + ICON.warn + '<span><b>' + leaks.length + ' unintended disclosures</b>, ' + pre + ' of them before Subscribe was pressed</span></li>' +
-      '<li>' + ICON.warn + '<span>Most were hashed or encoded, which still identifies you</span></li>' +
-      '<li>' + ICON.ok + '<span>Your newsletter signup worked</span></li></ul>';
-    panel.innerHTML = h;
-  }
-
-  function lane(id) { return document.querySelector('.lane[data-lane="' + id + '"]'); }
-
-  function fly(e) {
-    var L = lane(e.lane); if (!L) return;
-    var track = L.querySelector('.track'), edge = L.querySelector('.edge'), rcv = L.querySelector('.rcv');
-    var blocked = e.kind === 'blocked', legit = e.kind === 'legit';
-    var arrive = function () {
+  function fly(pane, e) {
+    var cat = CAT[e.lane], tile = $('.rc[data-cat="' + cat + '"]', pane), edge = $('.edge', pane), fld = $('.fld', pane);
+    var blocked = e.kind === 'blocked';
+    var land = function () {
       if (blocked) { edge.classList.add('hit'); return; }
-      rcv.classList.add('got'); var c = rcv.querySelector('.cnt'); c.textContent = String(+c.textContent + 1);
+      tile.classList.add('got'); var c = $('.cnt', tile); c.textContent = String(+c.textContent + 1);
+      if (e.kind === 'legit') $('.thx', pane).classList.add('show');
     };
-    if (reduce || !track.animate) { arrive(); return; }
-    var p = document.createElement('span'); p.className = 'pkt' + (legit ? ' legit' : ''); p.textContent = e.short; p.setAttribute('aria-hidden', 'true');
-    track.appendChild(p);
-    var tw = track.getBoundingClientRect().width, pw = p.getBoundingClientRect().width, ew = edge.getBoundingClientRect().width;
-    var stopX = Math.max(0, tw - pw + ew / 2 - 6), goX = tw + ew + 10;
-    var anim = blocked
-      ? p.animate([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: .15 }, { transform: 'translateX(' + stopX + 'px)', opacity: 1, offset: .75 }, { transform: 'translateX(' + (stopX - 8) + 'px)', opacity: 0 }], { duration: 1100, easing: 'cubic-bezier(.3,.7,.4,1)' })
-      : p.animate([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: .15 }, { transform: 'translateX(' + goX + 'px)', opacity: 1, offset: .85 }, { transform: 'translateX(' + (goX + 10) + 'px)', opacity: 0 }], { duration: 1200, easing: 'cubic-bezier(.4,.1,.3,1)' });
-    timers.push(setTimeout(arrive, blocked ? 820 : 1000));
-    anim.onfinish = function () { p.remove(); };
+    var pr = pane.getBoundingClientRect();
+    if (reduce || !pr.width || !document.body.animate) { land(); return; }
+    var a = fld.getBoundingClientRect(), b = tile.getBoundingClientRect(), g = edge.getBoundingClientRect();
+    var p = document.createElement('span'); p.className = 'pkt' + (e.kind === 'legit' ? ' legit' : ''); p.setAttribute('aria-hidden', 'true');
+    p.textContent = e.kind === 'legit' ? '✉' : '@';
+    var x0 = a.left - pr.left + a.width * 0.6, y0 = a.top - pr.top + a.height / 2;
+    var x1 = b.left - pr.left + b.width / 2, y1 = blocked ? g.top - pr.top + g.height / 2 : b.top - pr.top + b.height / 2;
+    p.style.left = x0 + 'px'; p.style.top = y0 + 'px'; pane.appendChild(p);
+    var dx = x1 - x0, dy = y1 - y0;
+    var kf = blocked
+      ? [{ transform: 'translate(-50%,-50%)', opacity: 0 }, { opacity: 1, offset: .12 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))', opacity: 1, offset: .8 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + (dy - 10) + 'px)) scale(.4)', opacity: 0 }]
+      : [{ transform: 'translate(-50%,-50%)', opacity: 0 }, { opacity: 1, offset: .12 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))', opacity: 1, offset: .88 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.5)', opacity: 0 }];
+    var an = p.animate(kf, { duration: 1000, easing: 'cubic-bezier(.4,.1,.3,1)' });
+    an.onfinish = function () { p.remove(); };
+    timers.push(setTimeout(land, blocked ? 800 : 880));
   }
 
-  function logEvent(e) {
-    $('#empty').hidden = true;
-    var st = e.kind === 'legit' ? '<span class="st ok">' + ICON.ok + 'Delivered: your signup</span>'
-      : e.kind === 'blocked' ? '<span class="st ok">' + ICON.stop + 'Blocked in the browser</span>'
-      : '<span class="st leak">' + ICON.warn + 'Reached receiver</span>';
-    var tags = '<span class="tag when">' + (e.pre ? 'Before Subscribe' : 'After Subscribe') + '</span>' + e.enc.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '<span class="tag">' + esc(e.role) + '</span>';
-    var li = document.createElement('li');
-    li.innerHTML = '<details><summary>' + st + '<span class="what"><b>' + esc(e.host) + '</b><span class="tags">' + tags + '</span></span><span class="more">Evidence</span></summary><div class="ev-body">' +
-      (mode === 'off' ? 'What the receiving server logged (synthetic test identity):' : 'What Form Guard logged. The log records the decision and how the value was found, never the value itself:') +
-      '<code>' + esc(e.evidence) + '</code>' + (e.note ? esc(e.note) : '') + '</div></details>';
-    list.appendChild(li);
+  function summary(pane, side) {
+    var ev = D[side], bad = ev.filter(function (e) { return e.kind !== 'legit'; });
+    var cats = {}; bad.forEach(function (e) { cats[CAT[e.lane]] = 1; });
+    $('.sum', pane).innerHTML = side === 'off'
+      ? '<b>' + bad.length + ' copies</b> of the email reached ' + Object.keys(cats).length + ' kinds of receivers. The signup worked.'
+      : '<b>' + bad.length + ' copies stopped</b> in the browser. The signup still worked.';
   }
 
   function run() {
-    reset(); running = true; renderPanel('running');
-    play.querySelector('span').textContent = 'Replay again';
-    var text = D.typed, t = 300, ev = D[mode];
-    at(t, function () { input.classList.add('focus'); input.innerHTML = '<span class="caret"></span>'; });
-    for (var i = 1; i <= text.length; i++) (function (n) { at(t + n * 32, function () { input.innerHTML = esc(text.slice(0, n)) + '<span class="caret"></span>'; }); })(i);
-    t += text.length * 32 + 350;
-    at(t, function () { input.classList.remove('focus'); input.textContent = text; });
-    var pre = ev.filter(function (e) { return e.pre; }), post = ev.filter(function (e) { return !e.pre; });
-    t += 150;
-    pre.forEach(function (e, k) { at(t + k * 420, function () { fly(e); logEvent(e); }); });
-    t += pre.length * 420 + 900;
-    at(t, function () { btn.classList.add('press'); });
-    at(t + 160, function () { btn.classList.remove('press'); });
-    t += 250;
-    post.forEach(function (e, k) { at(t + k * 420, function () { fly(e); logEvent(e); if (e.kind === 'legit') timers.push(setTimeout(function () { thanks.classList.add('show'); }, reduce ? 0 : 1000)); }); });
-    t += post.length * 420 + 1300;
-    at(t, function () { running = false; renderPanel('done'); });
+    reset(); play.querySelector('span').textContent = 'Replay again';
+    var panes = document.querySelectorAll('.pane'), text = D.typed, t = 250;
+    status.textContent = 'Typing the email…';
+    panes.forEach(function (p) { at(t, function () { $('.fld', p).classList.add('focus'); }); });
+    for (var i = 1; i <= text.length; i++) (function (n) { at(t + n * 28, function () { panes.forEach(function (p) { $('.fld', p).innerHTML = esc(text.slice(0, n)) + '<span class="caret"></span>'; }); }); })(i);
+    t += text.length * 28 + 350;
+    at(t, function () { status.textContent = 'Field left. Subscribe not pressed yet…'; panes.forEach(function (p) { $('.fld', p).classList.remove('focus'); $('.fld', p).textContent = text; }); });
+    t += 200;
+    var max = 0;
+    panes.forEach(function (p) {
+      var side = p.dataset.side, pre = D[side].filter(function (e) { return e.pre; }), post = D[side].filter(function (e) { return !e.pre; });
+      pre.forEach(function (e, k) { at(t + k * 330, function () { fly(p, e); }); });
+      var t2 = t + pre.length * 330 + 900;
+      at(t2 - 150, function () { status.textContent = 'Subscribe pressed…'; $('.sbtn', p).classList.add('press'); });
+      at(t2, function () { $('.sbtn', p).classList.remove('press'); });
+      post.forEach(function (e, k) { at(t2 + 100 + k * 330, function () { fly(p, e); }); });
+      max = Math.max(max, t2 + 100 + post.length * 330 + 1300);
+      at(t2 + 100 + post.length * 330 + 1300, function () { summary(p, side); });
+    });
+    at(max + 20, function () { status.textContent = 'Replay finished.'; });
   }
 
   document.querySelectorAll('.seg button').forEach(function (b) {
     b.addEventListener('click', function () {
-      mode = b.dataset.mode;
+      document.querySelector('.duo-demo').dataset.show = b.dataset.side;
       document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-      reset();
     });
   });
   play.addEventListener('click', run);

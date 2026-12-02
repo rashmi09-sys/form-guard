@@ -30,43 +30,47 @@ b.cdp.on((m, p, sid) => {
 await send('Network.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const ev = async (expr: string) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result.value;
-const VIEW = { desktop: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, mobile: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } };
+const VIEW: Record<string, any> = { d1440: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, d1280: { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }, t768: { width: 768, height: 1024, deviceScaleFactor: 1, mobile: true }, m390: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, m375: { width: 375, height: 667, deviceScaleFactor: 2, mobile: true } };
 async function go(url: string) { await send('Page.navigate', { url }); await sleep(900); }
 async function shot(name: string, full = true) {
   const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full }); fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.data, 'base64'));
 }
 const axeSrc = fs.readFileSync(axePath, 'utf8'); const report: any = { pages: {} };
 const PAGES = ['index', 'demo', 'research', 'compare', 'proposal', 'docs'];
+const ONLY = (process.env.QA_PAGES || '').split(',').filter(Boolean);
 for (const [vn, v] of Object.entries(VIEW)) {
   await send('Emulation.setDeviceMetricsOverride', v);
-  for (const p of [...PAGES, 'old']) {
-    reqs.length = 0; errs.length = 0; const t0 = Date.now();
+  for (const p of (ONLY.length ? ONLY : PAGES)) {
+    reqs.length = 0; errs.length = 0;
     await go(`http://127.0.0.1:9700/${p}.html`);
-    const perf = await ev(`(()=>{const n=performance.getEntriesByType('navigation')[0];const r=performance.getEntriesByType('resource');return {dcl:Math.round(n.domContentLoadedEventEnd),load:Math.round(n.loadEventEnd),bytes:n.transferSize+r.reduce((a,x)=>a+x.transferSize,0)}})()`);
+    const overflow = await ev(`(()=>{const w=innerWidth;const bad=[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>w+1&&!e.closest('.scroll')&&getComputedStyle(e).position!=='fixed'}).slice(0,5).map(e=>e.tagName+'.'+e.className+' r='+Math.round(e.getBoundingClientRect().right));return {sw:document.documentElement.scrollWidth,w,bad}})()`);
+    const small = await ev(`[...document.querySelectorAll('a,button,summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.height<24||r.width<24)&&getComputedStyle(e).display!=='inline'}).slice(0,6).map(e=>(e.innerText||e.getAttribute('aria-label')||e.tagName).slice(0,30)+':'+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))`);
     await shot(`${vn}-${p}`);
     let axe: any = null;
-    if (vn === 'desktop' && p !== 'old') {
-      await send('Runtime.evaluate', { expression: axeSrc }); // evaluated via CDP, not loaded by the page
-      axe = await ev(`axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,help:v.help,t:v.nodes.slice(0,3).map(x=>x.target.join(' '))})))`);
+    if (vn === 'd1440' || vn === 'm390') {
+      await send('Runtime.evaluate', { expression: axeSrc });
+      axe = await ev(`axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,t:v.nodes.slice(0,3).map(x=>x.target.join(' '))})))`);
     }
+    if (p === 'index') { await ev(`scrollTo(0,0)`); await sleep(2600); await shot(`${vn}-index-hero-t3`, false); }
     if (p === 'demo') {
-      for (const mode of ['off', 'on']) {
-        await ev(`document.querySelector('.seg button[data-mode=${mode}]').click()`); await ev(`document.getElementById('play').click()`);
-        await sleep(3200); await shot(`${vn}-demo-${mode}-mid`, false);
-        await sleep(9000); await ev(`document.querySelector('#events details')?.setAttribute('open','')`);
-        await shot(`${vn}-demo-${mode}-done`);
-        report[`demo_${vn}_${mode}`] = await ev(`({panel:document.getElementById('panel').innerText,events:document.querySelectorAll('#events li').length,counts:[...document.querySelectorAll('.lane')].map(l=>l.dataset.lane+':'+l.querySelector('.cnt').textContent+(l.querySelector('.edge.hit')?' blocked':'')),thanks:document.getElementById('thanks').classList.contains('show')})`);
-      }
+      await ev(`document.getElementById('play').click()`); await sleep(3600); await shot(`${vn}-demo-mid`, false);
+      await sleep(9000);
+      report[`demo_${vn}`] = await ev(`[...document.querySelectorAll('.pane')].map(p=>p.dataset.side+': '+[...p.querySelectorAll('.rc')].map(r=>r.dataset.cat+'='+r.querySelector('.cnt').textContent).join(' ')+' | '+p.querySelector('.sum').innerText+' | thx='+p.querySelector('.thx').classList.contains('show'))`);
+      await ev(`document.querySelectorAll('details.more')[1].open=true; document.querySelector('#ev-on details').open=true`);
+      await shot(`${vn}-demo-done`);
+      if (vn.startsWith('m')) { await ev(`document.querySelector('.seg button[data-side=on]').click(); scrollTo(0, document.querySelector('.duo-demo').offsetTop-80)`); await sleep(300); await shot(`${vn}-demo-on`, false); }
     }
-    if (p === 'compare') { await ev(`document.querySelector('.xp').click()`); await shot(`${vn}-compare-expanded`, false); report[`compare_rows_${vn}`] = await ev(`document.querySelectorAll('.tbl.cmp tbody tr:not(.det)').length`); }
-    report.pages[`${vn}-${p}`] = { ms: Date.now() - t0, perf, requests: [...reqs], errors: [...errs], axe };
+    if (p === 'compare') { await ev(`document.querySelector('#scen-tabs [data-id=hashed]').click(); document.querySelector('#scen-rows .clabel').click(); document.getElementById('scen-tabs').scrollIntoView()`); await sleep(300); await shot(`${vn}-compare-hashed`, false); report[`compare_${vn}`] = await ev(`document.querySelectorAll('#scen-rows .crow:not(.chead)').length + ' rows; matrix ' + document.querySelectorAll('#matrix .crow:not(.chead)').length`); }
+    if (p === 'proposal') { await ev(`document.querySelector('.shield-btn').click()`); await sleep(400); await ev(`document.getElementById('fg-row').click(); document.querySelector('.cx-wrap').scrollIntoView()`); await sleep(400); await shot(`${vn}-proposal-open`, false); report[`proposal_${vn}`] = await ev(`({panel:!document.getElementById('pp').hidden, detail:!document.getElementById('fg-detail').hidden, focus:document.activeElement.id})`); }
+    report.pages[`${vn}-${p}`] = { overflow, small, requests: [...reqs].filter(u => !u.includes('127.0.0.1:9700')), errors: [...errs], axe };
   }
 }
 // reduced motion: demo must reach the final state with no animation
-await send('Emulation.setDeviceMetricsOverride', VIEW.desktop);
+await send('Emulation.setDeviceMetricsOverride', VIEW.d1440);
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-await go('http://127.0.0.1:9700/demo.html'); await ev(`document.querySelector('.seg button[data-mode=on]').click()`); await ev(`document.getElementById('play').click()`); await sleep(300);
-report.reducedMotion = await ev(`({panel:document.getElementById('panel').innerText.split('\\n')[0],events:document.querySelectorAll('#events li').length,pkts:document.querySelectorAll('.pkt').length})`);
+await go('http://127.0.0.1:9700/demo.html'); await ev(`document.getElementById('play').click()`); await sleep(300);
+report.reducedMotion = await ev(`({sums:[...document.querySelectorAll('.sum')].map(s=>s.innerText),pkts:document.querySelectorAll('.pkt').length})`);
+await go('http://127.0.0.1:9700/index.html'); await sleep(300); await shot('reduced-index-hero', false);
 // keyboard: tab order on demo
 await send('Emulation.setEmulatedMedia', { features: [] }); await go('http://127.0.0.1:9700/demo.html');
 const tabs: string[] = [];
@@ -74,5 +78,6 @@ for (let i = 0; i < 10; i++) { await send('Input.dispatchKeyEvent', { type: 'key
 report.tabOrderDemo = tabs;
 fs.writeFileSync(path.join(out, 'qa-report.json'), JSON.stringify(report, null, 1));
 await b.close(); srv.close();
-const bad = Object.entries(report.pages).filter(([k, v]: any) => !k.endsWith('old') && (v.errors.length || v.requests.some((u: string) => !u.includes('127.0.0.1:9700'))));
-console.log(JSON.stringify({ pagesWithErrorsOrExternal: bad.map(([k]) => k), axe: Object.fromEntries(Object.entries(report.pages).filter(([, v]: any) => v.axe).map(([k, v]: any) => [k, v.axe.map((x: any) => `${x.id}(${x.impact})x${x.n}`)])), demo: [report.demo_desktop_off, report.demo_desktop_on], reducedMotion: report.reducedMotion, tabs: report.tabOrderDemo, compareRows: report.compare_rows_desktop }, null, 1));
+const summ: any = {};
+for (const [k, v] of Object.entries(report.pages) as any) { if (k.endsWith('old')) continue; const o: any = {}; if (v.overflow.sw > v.overflow.w || v.overflow.bad.length) o.overflow = v.overflow; if (v.small.length) o.small = v.small; if (v.requests.length) o.ext = v.requests; if (v.errors.length) o.err = v.errors; if (v.axe && v.axe.length) o.axe = v.axe.map((x: any) => `${x.id}(${x.impact})x${x.n} ${x.t[0]}`); if (Object.keys(o).length) summ[k] = o; }
+console.log(JSON.stringify({ issues: summ, demo: [report.demo_d1440, report.demo_m390], compare: report.compare_d1440, proposal: [report.proposal_d1440, report.proposal_m390], reduced: report.reducedMotion, tabs: report.tabOrderDemo }, null, 1));

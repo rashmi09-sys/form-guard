@@ -1,5 +1,6 @@
 // Shared page behaviour: mobile menu, header border on scroll. No network access, no storage.
 (function () {
+  document.documentElement.classList.add('js');
   var btn = document.querySelector('.menu-btn'), nav = document.querySelector('nav.main');
   if (btn && nav) btn.addEventListener('click', function () {
     var open = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', open ? 'true' : 'false');

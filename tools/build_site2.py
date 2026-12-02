@@ -76,7 +76,7 @@ off_ev = []
 for r in sorted(arr, key=lambda r: r['t']):
     c = labels[r['caseId']]; lane = lane_of(r['host'], r['path']); legit = c['kind'] == 'legit'
     encs = ['Form submission'] if legit else enc_from_label(c['label'])
-    off_ev.append(dict(lane=lane, host=r['host'] + ('/subscribe' if lane == 'intended' else ''), role=ROLE[lane], kind='legit' if legit else 'leak',
+    off_ev.append(dict(ms=r['t'] - t0, transport=f"{r['method']} via {c.get('transport', '')}", lane=lane, host=r['host'] + ('/subscribe' if lane == 'intended' else ''), role=ROLE[lane], kind='legit' if legit else 'leak',
                        pre=(r['t'] - t0) < 1000, enc=encs, short='signup' if legit else SHORT[encs[0]],
                        evidence=shorten(f"{r['method']} {r['host']}{r['url']}" + (f"\nbody: {r['body']}" if r['body'] else ''), 230)))
 gl = [json.loads(l) for l in open(os.path.join(MAIN, ON + '.guard-log.jsonl'))]
@@ -89,7 +89,7 @@ for g in gl:
     lane = lane_of(g['destHost'], g['resourceType']); legit = g['decision'] == 'allow'
     encs = ['Form submission'] if legit else enc_of([m['transform'] for m in g['matches']])
     m = g['matches'][0]
-    on_ev.append(dict(lane=lane, host=g['destHost'] + ('/subscribe' if lane == 'intended' else ''), role=ROLE[lane], kind='legit' if legit else 'blocked',
+    on_ev.append(dict(ms=g['t'] - g0, transport=f"{g['resourceType']} {g['method']}", lane=lane, host=g['destHost'] + ('/subscribe' if lane == 'intended' else ''), role=ROLE[lane], kind='legit' if legit else 'blocked',
                       pre=(g['t'] - g0) < 1000, enc=encs, short='signup' if legit else SHORT[encs[0]],
                       evidence=f"decision={g['decision']} rule={g['rule']} request={g['resourceType']} {g['method']} → {g['destHost']}\nmatch: {', '.join(x['transform'] + ' in ' + x['location'] for x in g['matches'])}",
                       note=RULE.get(g['rule'], '')))
@@ -124,7 +124,7 @@ CMP = dict(browsers=[dict(id=b[0], name=b[1], detail=b[2], guard=b[3]) for b in 
 
 # ---------- shared chrome ----------
 LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#22201D"/><rect x="5.5" y="11" width="21" height="10" rx="3.2" fill="#FAF6F1"/><path d="M9.5 16h6.5" stroke="#DE5833" stroke-width="2.2" stroke-linecap="round"/><circle cx="22" cy="16" r="2.3" fill="#2E8A55"/></svg>'
-NAV = [('index.html', 'Overview'), ('demo.html', 'Try the demo'), ('research.html', 'Research'), ('docs.html', 'Documentation'), (GH, 'GitHub')]
+NAV = [('index.html', 'Overview'), ('demo.html', 'How it works'), ('research.html', 'Research'), ('compare.html', 'Compare'), ('proposal.html', 'Concept'), ('docs.html', 'Docs'), (GH, 'GitHub')]
 def ico(name):
     P = {
         'warn': '<path d="M10 2.5 18 16.5H2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8v3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14" r="1" fill="currentColor"/>',
@@ -157,9 +157,8 @@ def page(fname, title, desc, body, extra_head='', scripts=''):
 <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="Menu">{ico('menu')}</button>
 <nav class="main" id="nav" aria-label="Main"><ul>{nav}</ul></nav></div></header>
 <main id="main">{body}</main>
-<footer><div class="wrap"><div><p><b class="ink">Form Guard</b> is an independent privacy engineering research project. It is not a DuckDuckGo product and is not affiliated with or endorsed by DuckDuckGo.</p>
-<p>This site loads nothing from third parties, sets no cookies, stores nothing and runs no analytics.</p></div>
-<ul><li><a href="index.html">Overview</a></li><li><a href="demo.html">Try the demo</a></li><li><a href="research.html">Research</a></li><li><a href="compare.html">Browser comparison</a></li><li><a href="proposal.html">How it could fit</a></li><li><a href="docs.html">Documentation</a></li><li><a href="{GH}">Source on GitHub</a></li><li><a href="{RAW}">Raw evidence</a></li></ul></div></footer>
+<footer><div class="wrap"><span>Form Guard is independent privacy research. Not affiliated with or endorsed by DuckDuckGo. This site loads nothing from third parties and runs no analytics.</span>
+<ul><li><a href="demo.html">How it works</a></li><li><a href="research.html">Research</a></li><li><a href="compare.html">Compare</a></li><li><a href="proposal.html">Concept</a></li><li><a href="docs.html">Docs</a></li><li><a href="{GH}">GitHub</a></li><li><a href="{RAW}">Raw evidence</a></li></ul></div></footer>
 <script src="assets/site.js"></script>{scripts}</body></html>
 '''
 
@@ -198,82 +197,6 @@ HERO_ART = '''<svg class="hero-art" viewBox="0 0 560 440" role="img" aria-labell
 
 # ---------- pages ----------
 pages = {}
-
-pages['index.html'] = page('index.html', 'Form Guard: what you type should stay yours', 'An independent research prototype that stops websites from sending what you type in a form before (or instead of) the submission you asked for.', f'''
-<section class="hero"><div class="wrap"><div>
-<span class="eyebrow"><i></i>Independent privacy research · not a DuckDuckGo product</span>
-<h1>What you type should stay yours.</h1>
-<p class="sub">Submit should mean submit.</p>
-<p class="lede">Exploring a new way to protect personal information before it leaves your browser.</p>
-<div class="actions"><a class="btn primary" href="demo.html">{ico('play')}Experience the protection</a><a class="btn ghost" href="research.html">Read the research</a></div>
-</div>{HERO_ART}</div></section>
-
-<section class="band"><div class="wrap">
-<div class="narrow"><h2>You haven’t pressed Submit. Your email may already be gone.</h2>
-<p class="lede">Scripts on a page can read a form field while you type, and send what they find before you decide to sign up, or even if you never do. In 2022, the <a href="https://www.usenix.org/conference/usenixsecurity22/presentation/senol">Leaky Forms</a> study found this happening on thousands of popular websites.</p></div>
-<div class="cols3 mt36">
-<div class="point"><div class="ico">{ico('type')}</div><h3>It happens as you type</h3><p>Some scripts copy the field the moment you leave it, long before the Submit button means anything.</p></div>
-<div class="point"><div class="ico">{ico('hash')}</div><h3>Hashing doesn’t hide you</h3><p>A hashed email looks like gibberish but identifies the same person on every site, which is exactly why advertisers ask for it.</p></div>
-<div class="point"><div class="ico">{ico('door')}</div><h3>It can use the site’s own address</h3><p>When data goes to a “first-party” collector on the site’s own domain, lists of known trackers never see it.</p></div>
-</div></div></section>
-
-<section><div class="wrap cols2">
-<div><h2>The idea: protect the value, not just the destination.</h2>
-<p class="lede">Tracker blocking decides <i>where</i> your browser may connect. Form Guard asks a different question about every outgoing request: does it carry something you typed, and did you ask for it to go there?</p>
-<p><a href="proposal.html">How it could complement existing browser protections →</a></p></div>
-<ul class="clean">
-<li>{ico('eye')}<span><b>It knows what you typed.</b> A small observer, invisible to the page’s own scripts, notes the email and phone fields.</span></li>
-<li>{ico('scan')}<span><b>It checks every request on the way out.</b> Plain, URL-encoded, Base64, SHA-256, SHA-1 and MD5 copies all count, and no destination is trusted by default.</span></li>
-<li>{ico('send')}<span><b>Submit means submit.</b> When you press it, that form’s data may go to that form’s destination. Every other copy is stopped.</span></li>
-</ul></div></section>
-
-<section class="band"><div class="wrap cols2">
-<div><h2>What we measured</h2>
-<p class="lede">Controlled test pages with synthetic identities, each scenario run {RUNS} times in Chromium, with and without the research build. We count only what the receiving servers actually logged.</p>
-<div class="actions"><a class="btn ghost" href="research.html">See all evidence{ico('arrow')}</a><a class="btn ghost" href="compare.html">Browser comparison</a></div></div>
-<div>
-<div class="result-line"><span class="figure-num g">{LK_ON} of {NLK}</span><p>in-scope attempts to send a typed email or phone number reached a receiver with Form Guard. Without it: {LK_OFF} of {NLK}.</p></div>
-<div class="result-line"><span class="figure-num">{LG_ON} of {NLG}</span><p>legitimate site functions still worked (without protection: {LG_OFF} of {NLG}). The {NLG - LG_ON} failures are a known gap: a site sending data from a button click with no form submission.</p></div>
-<div class="result-line"><span class="figure-num m">Not yet</span><p>measured against DuckDuckGo, Brave or Chrome. No comparison claim is made until it is.</p></div>
-</div></div></section>
-
-<section><div class="wrap narrow">
-<h2>What it doesn’t do</h2>
-<ul class="clean">
-<li>{ico('dash')}<span>It can’t control what a site’s server does with data you chose to submit.</span></li>
-<li>{ico('dash')}<span>It doesn’t cover WebSocket messages, keyed or salted hashes, or a value split across requests.</span></li>
-<li>{ico('dash')}<span>A script that rewrites a link just before you click it can still carry your email (a measured weakness).</span></li>
-<li>{ico('dash')}<span>It is a Chromium research prototype, not a feature of any DuckDuckGo app, and it hasn’t been tested on real websites yet.</span></li>
-</ul>
-<p class="mt18"><a href="research.html#bypasses">Every limitation, with evidence →</a></p>
-</div></section>''')
-
-pages['demo.html'] = page('demo.html', 'Try the demo · Form Guard', 'A replay of one recorded test: the same newsletter page with and without Form Guard.', f'''
-<div class="wrap"><div class="pagehead pb8"><span class="eyebrow"><i></i>Interactive replay</span>
-<h1>Same page. Same email. Two outcomes.</h1>
-<p class="lede">A newsletter page with tracking scripts that try to take the email early, hashed, encoded, and through the site’s own domain. Switch between the two recordings and press play.</p></div>
-<div class="sim" role="note">{ico('info')}<span><b>This is a simulation of a recorded test.</b> It replays what Leak Lab’s receiving servers and Form Guard’s log recorded on {DATE} ({BROWSER}, commit <code>{COMMIT}</code>). It does not run Form Guard, does not protect your browser, and sends nothing anywhere. The email is a synthetic test identity, and you can’t type your own here, on purpose. To run the real protection: <code>npm run demo</code>.</span></div>
-<div class="controls"><div class="seg" role="group" aria-label="Recording"><button data-mode="off" aria-pressed="true">Without Form Guard</button><button data-mode="on" class="on" aria-pressed="false">With Form Guard</button></div>
-<button class="btn primary" id="play">{ico('play')}<span>Play the recorded test</span></button></div>
-<div class="demo-grid">
-<div class="browser" aria-label="Example website (replay)"><div class="b-bar"><div class="b-dots"><i></i><i></i><i></i></div><div class="b-url">{ico('lock')}<span>shop.test/newsletter</span></div><span class="b-chip">REPLAY</span></div>
-<div class="site"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c0-9 6-15 16-16-1 10-7 16-16 16Z" fill="#8CC79C"/><path d="M4 20 15 9" stroke="#355B3E" stroke-width="2" stroke-linecap="round"/></svg>Fernleaf Supply <span class="fict">(fictional)</span></div>
-<h2 class="site-h">The seasonal planting guide</h2><p>One short email a month. Unsubscribe whenever you like.</p>
-<div class="field"><label id="lbl">Email address</label><div class="input" id="sim-input" role="textbox" aria-readonly="true" aria-labelledby="lbl"></div></div>
-<button class="sub-btn" id="sub-btn" tabindex="-1" aria-hidden="true">Subscribe</button>
-<p class="fine">Synthetic identity used in the recorded run.</p>
-<div class="thanks" id="thanks" role="status">Thanks! You’re subscribed.</div></div></div>
-<div class="stage"><div class="stage-head"><span>From this page</span><span></span><span>Who received it</span></div>
-{''.join(f'<div class="lane{" intended" if lid == "intended" else ""}" data-lane="{lid}"><div class="track"></div><div class="edge">{ico("check").replace("<svg", "<svg")}</div><div class="rcv"><span class="who"><b>{e(h)}</b><small>{e(r)}</small></span><span class="cnt" aria-label="arrivals">0</span></div></div>' for lid, h, r in LANES)}
-<div class="stage-foot"><span>Orange: an unintended copy · Green: your submission</span><span>A shield at the edge means the request was stopped inside the browser</span></div></div>
-</div>
-<div class="panel" id="panel" aria-live="polite"></div>
-<p class="empty" id="empty">Requests will appear here as they happen, each with the recorded evidence behind it.</p>
-<ol class="events" id="events" aria-label="Recorded requests"></ol>
-<section class="tight"><div class="cols2">
-<div><h3>Intended submission vs. unintended disclosure</h3><p class="mute">Pressing Subscribe authorises one thing: this form’s data, to this form’s own destination, for a few seconds. A copy sent anywhere else, or before you pressed it, is an unintended disclosure, even when it goes to the site’s own domain and even when it’s hashed.</p></div>
-<div><h3>What this recording covers</h3><p class="mute">One newsletter scenario out of {NSCEN}. Race conditions, iframes, redirects, request bodies, phone numbers and the known failures are in the <a href="research.html">research</a> and the <a href="compare.html">scenario-level comparison</a>.</p></div>
-</div></section></div>''', extra_head='<link rel="stylesheet" href="assets/demo.css">', scripts='<script src="assets/demo-data.js"></script><script src="assets/demo.js"></script>')
 
 # research page
 def rows(kind, legit=False):
@@ -381,16 +304,6 @@ npm run privacy                           # R1–R5 privacy regression</code></p
 <p>The same per-case numbers, browser by browser and with receiver evidence for each case, are in the <a href="compare.html">scenario-level comparison</a>. Groups: 36 leaks that should be stopped (Form Guard: 0 of 36 cases delivered), 18 functions that should keep working (17 of 18 work; C11 doesn’t), 2 unsupported transports (A7a WebSocket delivered; A7b worker stopped but not claimed), 3 allowed by a stated policy rule (A1c, A4c, A5x) and 1 known weakness (A8a).</section>
 </div>''')
 
-pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard', 'Scenario-level results per browser. Untested browsers are labelled Not tested.', f'''
-<div class="wrap"><div class="pagehead"><span class="eyebrow"><i></i>Scenario-level comparison</span>
-<h1>How browsers handle what you type</h1>
-<p class="lede">The same {NCASES} controlled cases, browser by browser. Select a scenario to see its test conditions and the receiver-side evidence.</p>
-<div class="notice mt20">{ico('warn')}<span><b>DuckDuckGo, Brave and Chrome haven’t been measured yet.</b> Their columns say “Not tested”, which is not the same as failing. No claim that Form Guard is better than any of them is made until the <a href="{GH}/blob/main/docs/mac-benchmark.md">macOS protocol</a> has been run and committed.</span></div>
-<div class="legend" aria-label="Legend"><span class="st ok">✓ Protection confirmed / Works</span><span class="st leak">● Disclosure observed</span><span class="st brk">✕ Broken</span><span class="st nt">– Not tested</span><span class="st uns">⊘ Unsupported</span><span class="st inc">? Inconclusive</span><span class="st pol">□ Allowed by policy</span></div>
-<p class="mute small">Last measured: {DATE}, commit <code>{COMMIT}</code>, {RUNS} runs per case. “Inconclusive” means results differed between runs.</p></div>
-<div id="cmp"><noscript><p>The comparison table needs JavaScript. The same per-case numbers are in <a href="research.html#cases">Research → All cases</a>.</p></noscript></div>
-</div>''', scripts='<script src="assets/compare-data.js"></script><script src="assets/compare.js"></script>')
-
 ARCH = '''<svg viewBox="0 0 760 400" role="img" aria-labelledby="ar-t ar-d"><title id="ar-t">Proposed architecture</title>
 <desc id="ar-d">Privacy Configuration supplies rules and exceptions to a content-scope-scripts field observer and to native request enforcement. The observer reports which values were typed and when the user submitted. Native enforcement checks each request with the matcher and policy, then reports counts to the Privacy Dashboard. Tracker Radar and web tracking protections keep deciding where the browser may connect; Form Guard adds a check on what leaves.</desc>
 
@@ -406,43 +319,198 @@ ARCH = '''<svg viewBox="0 0 760 400" role="img" aria-labelledby="ar-t ar-d"><tit
 <path class="a" d="M170 300v-60"/><path class="a" d="M320 330C380 330 400 260 450 238"/><text class="s" x="338" y="292">requests</text>
 <path class="g" d="M590 236v60"/></svg>'''
 CI = lambda p: f'<svg viewBox="0 0 20 20" aria-hidden="true">{p}</svg>'
-pages['proposal.html'] = page('proposal.html', 'How it could fit · Form Guard', 'A proposed integration concept: how Form Guard could complement existing browser privacy protections.', f'''
-<div class="wrap"><div class="pagehead"><span class="eyebrow"><i></i>Proposed integration concept</span>
-<h1>How it could fit alongside existing protections</h1>
-<p class="lede">Tracker blocking protects <i>where</i> you browse. Form Guard would add a check on <i>what you type</i>. This page sketches how the two might work together. It describes a proposal, not anything that exists in a DuckDuckGo app.</p></div>
-<div class="notice">{ico('warn')}<span><b>Concept only.</b> The component names below refer to DuckDuckGo’s public open-source projects. Form Guard is not part of them, and nothing here has been reviewed or endorsed by DuckDuckGo.</span></div>
 
-<section><h2>A complement, not a replacement</h2><div class="arch mb">{ARCH}</div><div>
-<ul class="clean">
-<li>{ico('check')}<span><b>Tracker Radar / Web Tracking Protections</b> keep deciding which domains may load. Form Guard doesn’t rely on them, because many form leaks go to first-party collectors those lists can’t cover.</span></li>
-<li>{ico('check')}<span><b>Content Scope Scripts</b> would host the field observer, in an isolated world the page can’t read or tamper with.</span></li>
-<li>{ico('check')}<span><b>Privacy Configuration</b> would hold the on/off flag, site exceptions for breakage, and explicitly allowed endpoints (for example a live “email available?” check).</span></li>
-<li>{ico('check')}<span><b>Browser-native network enforcement</b> would run the matcher and policy on each request, with no DevTools Protocol round trips.</span></li>
-<li>{ico('check')}<span><b>Privacy Dashboard</b> would explain what was stopped, in plain words, per site.</span></li></ul></div></section>
+# ===== V3 pages =====
+def mini_browser(x, y, w, h, inner):
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#fff" stroke="#E4DCD1"/>'
+            f'<path d="M{x} {y+14}a14 14 0 0 1 14-14h{w-28}a14 14 0 0 1 14 14v12H{x}z" fill="#F1ECE5"/>'
+            f'<circle cx="{x+16}" cy="{y+13}" r="3.5" fill="#D7CDC0"/><circle cx="{x+28}" cy="{y+13}" r="3.5" fill="#D7CDC0"/><circle cx="{x+40}" cy="{y+13}" r="3.5" fill="#D7CDC0"/>{inner}')
+FIELD = lambda x, y, w, txt, cls='': f'<rect class="{cls}" x="{x}" y="{y}" width="{w}" height="30" rx="7" fill="#fff" stroke="#3969EF" stroke-width="1.6"/><text x="{x+9}" y="{y+20}" font-size="12.5" fill="#1F1D1A" font-family="system-ui,sans-serif">{txt}</text>'
+COIN = lambda cx, cy, kind: (f'<g><circle cx="{cx}" cy="{cy}" r="21" fill="#DE5833"/><circle cx="{cx}" cy="{cy}" r="21" fill="none" stroke="#fff" stroke-width="3"/>' + {
+    'ads': f'<path d="M{cx-9} {cy-3}h5l9-6v18l-9-6h-5z" fill="#fff"/><path d="M{cx-6} {cy+3}l2 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>',
+    'analytics': f'<path d="M{cx-9} {cy+8}v-7M{cx-2} {cy+8}v-14M{cx+5} {cy+8}v-10" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>',
+    'collector': f'<ellipse cx="{cx}" cy="{cy-7}" rx="9" ry="3.5" fill="#fff"/><path d="M{cx-9} {cy-7}v13c0 2 4 3.5 9 3.5s9-1.5 9-3.5v-13" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M{cx-9} {cy-1}c0 2 4 3.5 9 3.5s9-1.5 9-3.5" fill="none" stroke="#fff" stroke-width="2.2"/>'}[kind] + '</g>')
+SHIELD = lambda cx, cy, s=1: f'<g transform="translate({cx} {cy}) scale({s})"><path d="M0 -22l17 6.5v13c0 13-7.5 21-17 25-9.5-4-17-12-17-25v-13z" fill="#2E8A55"/><path d="M-7.5 1l5.5 5.5 10-10.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>'
+MAIL = lambda cx, cy: f'<circle cx="{cx}" cy="{cy}" r="26" fill="#E1F2E7"/><rect x="{cx-14}" y="{cy-9}" width="28" height="19" rx="3.5" fill="#fff" stroke="#2E8A55" stroke-width="2.4"/><path d="M{cx-13} {cy-7}l13 9.5 13-9.5" fill="none" stroke="#2E8A55" stroke-width="2.4" stroke-linejoin="round"/>'
+PERSON = '''<g transform="translate(34 132)"><path d="M10 330c0-74 22-118 60-118s58 44 60 118z" fill="#E7A33E"/>
+<path d="M108 232c26 4 52 12 82 26" fill="none" stroke="#D99530" stroke-width="22" stroke-linecap="round"/><circle cx="196" cy="262" r="11" fill="#E9B48F"/>
+<rect x="60" y="176" width="20" height="26" rx="8" fill="#E9B48F"/><circle cx="70" cy="156" r="28" fill="#E9B48F"/>
+<path d="M42 154c-2-26 14-42 32-42 20 0 32 14 30 34-8-10-24-16-40-12-10 2-18 10-22 20z" fill="#3B2F2A"/><circle cx="82" cy="160" r="2.6" fill="#3B2F2A"/><path d="M78 172c4 3 9 3 12 0" fill="none" stroke="#3B2F2A" stroke-width="2" stroke-linecap="round"/></g>'''
+HERO = f'''<svg class="ha" viewBox="0 0 980 520" role="img" aria-labelledby="ha-t ha-d"><title id="ha-t">Illustrative concept</title>
+<desc id="ha-d">A person types a made-up email into a newsletter form. Three copies of the email fly toward an advertising company, an analytics service and a data collector, but a green shield at the edge of the browser stops them. The real signup then travels to the newsletter, which gets a green check.</desc>
+<rect x="40" y="250" width="900" height="250" rx="44" fill="#DCEFE3"/>
+<path d="M60 500c6-52 40-86 86-96-4 48-38 84-86 96Z" fill="#8CC79C"/><path d="M880 500c-6-44 16-80 50-98 6 42-14 80-50 98Z" fill="#8CC79C"/><path d="M906 500c-14-24-38-40-68-42 10 28 36 42 68 42Z" fill="#A9D6B4"/>
+<rect x="200" y="56" width="560" height="384" rx="20" fill="#fff" stroke="#E2D9CD" stroke-width="1.5"/>
+<path d="M200 76a20 20 0 0 1 20-20h520a20 20 0 0 1 20 20v26H200z" fill="#F1ECE5"/>
+<circle cx="224" cy="79" r="5" fill="#D7CDC0"/><circle cx="241" cy="79" r="5" fill="#D7CDC0"/><circle cx="258" cy="79" r="5" fill="#D7CDC0"/>
+<rect x="290" y="68" width="300" height="22" rx="11" fill="#fff"/><text x="306" y="84" font-size="12.5" fill="#6E675F" font-family="system-ui,sans-serif">fernleaf.example/newsletter</text>
+<g transform="translate(250 136)"><path d="M0 20c0-12 8-20 21-21-1 13-9 21-21 21Z" fill="#8CC79C"/><path d="M0 20 13 7" stroke="#355B3E" stroke-width="2" stroke-linecap="round"/></g>
+<text x="278" y="152" font-size="15" font-weight="700" fill="#355B3E" font-family="system-ui,sans-serif">Fernleaf Supply</text>
+<text x="250" y="196" font-size="27" font-weight="600" fill="#1F1D1A" font-family="system-ui,sans-serif" letter-spacing="-.5">Join our newsletter</text>
+<rect class="field" x="250" y="222" width="320" height="46" rx="10" fill="#fff" stroke="#D8CFC3" stroke-width="2"/>
+<g class="typed"><text x="266" y="251" font-size="16" fill="#1F1D1A" font-family="system-ui,sans-serif">jane@example.test</text></g>
+<rect class="caret" x="410" y="234" width="2" height="22" fill="#1F1D1A"/>
+<g class="btn-sub"><rect x="250" y="284" width="160" height="44" rx="10" fill="#355B3E"/><text x="330" y="312" text-anchor="middle" font-size="15" font-weight="600" fill="#fff" font-family="system-ui,sans-serif">Subscribe</text></g>
+<g class="ok-banner"><rect x="250" y="344" width="230" height="34" rx="8" fill="#E1F2E7"/><text x="266" y="366" font-size="13.5" font-weight="600" fill="#1F6B40" font-family="system-ui,sans-serif">✓ You’re subscribed</text></g>
+<rect x="250" y="398" width="300" height="10" rx="5" fill="#F1ECE5"/><rect x="250" y="416" width="200" height="10" rx="5" fill="#F1ECE5"/>
+<g class="trail"><path d="M576 238 L756 176" stroke="#DE5833" stroke-width="2.5" stroke-dasharray="5 7" stroke-linecap="round" opacity=".6"/><path d="M576 245 L756 258" stroke="#DE5833" stroke-width="2.5" stroke-dasharray="5 7" stroke-linecap="round" opacity=".6"/><path d="M576 252 L756 340" stroke="#DE5833" stroke-width="2.5" stroke-dasharray="5 7" stroke-linecap="round" opacity=".6"/></g>
+<g class="pkt"><circle cx="572" cy="238" r="14" fill="#DE5833"/><text x="572" y="243" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@</text></g>
+<g class="pkt p2"><circle cx="572" cy="238" r="14" fill="#DE5833"/><text x="572" y="243" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@</text></g>
+<g class="pkt p3"><circle cx="572" cy="238" r="14" fill="#DE5833"/><text x="572" y="243" text-anchor="middle" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@</text></g>
+<g class="burst"><circle cx="768" cy="258" r="62" fill="#fff" stroke="#1F1D1A" stroke-width="1.5" opacity=".95"/><circle cx="722" cy="222" r="22" fill="#fff" stroke="#1F1D1A" stroke-width="1.5"/><circle cx="818" cy="300" r="20" fill="#fff" stroke="#1F1D1A" stroke-width="1.5"/>
+<path d="M696 170l18 22M840 168l-16 24M700 350l18-20M846 352l-18-20M760 168v-18M676 260h-18" stroke="#1F1D1A" stroke-width="2" stroke-linecap="round"/></g>
+<g class="shield">{SHIELD(768, 258, 1.7)}</g>
+<g class="coin c1">{COIN(872, 150, 'ads')}</g><text x="872" y="190" text-anchor="middle" font-size="12.5" fill="#6E675F" font-family="system-ui,sans-serif">Advertising</text>
+<g class="coin c2">{COIN(884, 262, 'analytics')}</g><text x="884" y="302" text-anchor="middle" font-size="12.5" fill="#6E675F" font-family="system-ui,sans-serif">Analytics</text>
+<g class="coin c3">{COIN(868, 372, 'collector')}</g><text x="868" y="412" text-anchor="middle" font-size="12.5" fill="#6E675F" font-family="system-ui,sans-serif">Data collector</text>
+{MAIL(830, 40)}<text x="872" y="45" font-size="12.5" font-weight="600" fill="#1F6B40" font-family="system-ui,sans-serif">Newsletter</text>
+<g class="done"><circle cx="850" cy="20" r="11" fill="#2E8A55"/><path d="M845 20l4 4 6.5-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g class="env"><rect x="314" y="246" width="34" height="24" rx="4" fill="#2E8A55"/><path d="M316 249l15 10 15-10" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></g>
+{PERSON}
+</svg>'''
 
-<section class="tight"><div class="cols2 ac">
-<div><h2>What it might look like</h2><p class="lede">A single new row in a per-site privacy panel, written in the same plain language as the rows around it. The other rows are paraphrased placeholders, not copies of any shipping interface.</p>
-<p class="mute">Shown only when something was actually stopped. The row leads with the outcome for the person (“your email stayed on this page”), not the mechanism.</p></div>
-<div class="concept" role="img" aria-label="Concept mockup of a per-site privacy panel with a proposed Form Guard row">
-<div class="c-head"><div class="c-site">shop.example</div><div class="c-on">{CI('<path d="M10 2.5l6 2.3v4.6c0 4-2.6 6.9-6 8.1-3.4-1.2-6-4.1-6-8.1V4.8z" fill="#2E8A55"/>')}Protections are on</div></div>
-<ul>
-<li><span class="ci">{CI('<circle cx="10" cy="10" r="6" fill="none" stroke="#736C64" stroke-width="1.7"/><path d="M6 14 14 6" stroke="#736C64" stroke-width="1.7"/>')}</span><span class="cl">Tracker loading protection<small>Requests from known trackers</small></span></li>
-<li><span class="ci">{CI('<circle cx="10" cy="10" r="6.5" fill="none" stroke="#736C64" stroke-width="1.7"/><circle cx="8" cy="8.5" r="1" fill="#736C64"/><circle cx="12" cy="12" r="1" fill="#736C64"/>')}</span><span class="cl">Cookie protection<small>Third-party cookies</small></span></li>
-<li><span class="ci">{CI('<path d="M6 6c2-2 6-2 8 0M5 9.5c3-3 7-3 10 0M7.5 13c1.5-1 3.5-1 5 0" fill="none" stroke="#736C64" stroke-width="1.7" stroke-linecap="round"/>')}</span><span class="cl">Fingerprinting protection<small>Browser characteristics</small></span></li>
-<li class="new"><span class="ci">{CI('<rect x="3" y="6.5" width="14" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.5 10h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>')}</span><span class="cl"><b>Form Guard</b><span class="badge-prop">Proposed</span><small>2 attempts to send your email were stopped. Your signup went to shop.example.</small></span></li>
-</ul><div class="c-foot">Proposed integration concept · not implemented native functionality</div></div>
+def scene_svg(n):
+    page = FIELD(46, 86, 150, 'jane@example.test') + '<rect x="46" y="124" width="70" height="24" rx="6" fill="#355B3E"/><rect x="46" y="60" width="110" height="10" rx="5" fill="#E8E1D7"/>'
+    base = '<svg viewBox="0 0 320 240" aria-hidden="true">' + mini_browser(26, 34, 200, 160, page)
+    if n == 1:
+        body = '<rect x="187" y="92" width="1.8" height="18" fill="#1F1D1A"/><g transform="translate(232 150)"><circle cx="20" cy="20" r="26" fill="#FFF0C2"/><path d="M8 28l20-20 4 4-20 20H8z" fill="#E7A33E"/><path d="M8 32h24" stroke="#B27A1C" stroke-width="2.4" stroke-linecap="round"/></g>'
+    elif n == 2:
+        body = ''.join(f'<path d="M198 101 L{x} {y}" stroke="#DE5833" stroke-width="2" stroke-dasharray="4 6"/><circle cx="{(198+x)/2+6}" cy="{(101+y)/2}" r="10" fill="#DE5833"/><text x="{(198+x)/2+6}" y="{(101+y)/2+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="system-ui">@</text>' for x, y in [(282, 58), (290, 120), (282, 184)]) + COIN(286, 50, 'ads').replace('r="21"', 'r="15"') + COIN(294, 120, 'analytics').replace('r="21"', 'r="15"') + COIN(286, 190, 'collector').replace('r="21"', 'r="15"')
+    else:
+        body = ('<path d="M198 101 L238 101" stroke="#DE5833" stroke-width="2" stroke-dasharray="4 6"/>' + SHIELD(252, 112, 1.25) +
+                ''.join(COIN(296, y, k).replace('r="21"', 'r="13"') for y, k in [(64, 'ads'), (118, 'analytics'), (172, 'collector')]).replace('#DE5833', '#C9BFB2') +
+                '<path d="M120 136 C 150 200, 210 214, 256 206" fill="none" stroke="#2E8A55" stroke-width="2.4"/>' + MAIL(262, 206).replace('r="26"', 'r="18"') +
+                '<circle cx="276" cy="190" r="8" fill="#2E8A55"/><path d="M272.5 190l2.6 2.6 4.4-4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>')
+    return base + body + '</svg>'
+
+BAR = lambda lbl, w, val, cls='', vcls='': f'<div class="bar"><span class="lbl">{lbl}</span><span class="track"><span class="fill {cls}" data-w="{w}"></span></span><span class="val {vcls}">{val}</span></div>'
+
+pages['index.html'] = page('index.html', 'Form Guard · You didn’t submit it. They shouldn’t get it.', 'An independent research prototype that stops website scripts from sending the email or phone number you type into a form before you press Submit.', f'''
+<section class="hero"><div class="wrap">
+<span class="chip"><i></i>Independent research · not affiliated with DuckDuckGo</span>
+<h1>You didn’t submit it. They shouldn’t get it.</h1>
+<p class="lede">Protecting what you type into everyday website forms.</p>
+<div class="actions"><a class="btn primary" href="demo.html">{ico('play')}See how it works</a><a class="btn ghost" href="research.html">Read the research</a></div>
+<div class="hero-stage">{HERO}<button class="pause-btn" aria-label="Pause illustration"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3h2v10H5zM9 3h2v10H9z" fill="currentColor"/></svg></button></div>
+<p class="caption">Illustrative concept, not a recording. <a href="demo.html">See the recorded experiment →</a></p>
 </div></section>
 
-<section><h2>Research instrumentation today vs. a production feature</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
+<section class="band"><div class="wrap">
+<div class="sec-head"><h2>Submit should mean submit.</h2><p class="lede">Three moments decide where your email ends up.</p></div>
+<div class="scenes">
+<div class="scene"><div class="art">{scene_svg(1)}</div><span class="n">1</span><h3>You type.</h3><p>Your email sits in a newsletter form.</p></div>
+<div class="scene"><div class="art">{scene_svg(2)}</div><span class="n">2</span><h3>They collect.</h3><p>Hidden scripts copy it before you press Submit.</p></div>
+<div class="scene"><div class="art">{scene_svg(3)}</div><span class="n">3</span><h3>Form Guard steps in.</h3><p>The copies stop. Your signup still goes through.</p></div>
+</div></div></section>
+
+<section><div class="wrap">
+<div class="sec-head"><h2>What we measured</h2><p class="lede">Controlled test pages with made-up identities. Each scenario ran {RUNS} times in Chromium.</p></div>
+<div class="results">
+<div class="metric"><h3>Leak attempts that reached a receiver</h3>{BAR('Without Form Guard', '100%', LK_OFF)}{BAR('With Form Guard', '0%', LK_ON, 'g', 'g')}<p class="small mute">Out of {NLK} attempts each.</p></div>
+<div class="metric"><h3>Site features that still worked</h3>{BAR('Without Form Guard', '100%', f'{LG_OFF}/{NLG}', 'n')}{BAR('With Form Guard', f'{100*LG_ON/NLG:.1f}%', f'{LG_ON}/{NLG}', 'g', 'g')}<p class="small mute">One kind of button-only signup breaks. <a href="research.html#compat">Why →</a></p></div>
+</div>
+<p class="caption">Lab pages, not real websites. Not yet compared with other browsers. Only emails and phone numbers typed into forms.</p>
+</div></section>
+
+<section class="tight-top"><div class="wrap duo">
+<a class="tile" href="proposal.html"><span class="chip warn"><i></i>Concept</span><h3>How it could look in a browser</h3><p>A privacy panel that says what was stopped, in plain words.</p><span class="go">Open the concept →</span></a>
+<a class="tile" href="research.html"><span class="chip"><i></i>Evidence</span><h3>Check every number</h3><p>Method, failures, known bypasses and raw logs.</p><span class="go">Read the research →</span></a>
+</div></section>''', extra_head='<link rel="stylesheet" href="assets/home.css">', scripts='<script src="assets/home.js"></script>')
+
+RCV_ICON = {
+    'news': '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#E1F2E7"/><rect x="7" y="9.5" width="16" height="11" rx="2" fill="#fff" stroke="#2E8A55" stroke-width="1.8"/><path d="M7.8 10.8l7.2 5.2 7.2-5.2" fill="none" stroke="#2E8A55" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    'ads': '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#FCE9E1"/><path d="M8 13h4l7-5v14l-7-5H8z" fill="#DE5833"/><path d="M10.5 17.5l1.5 5" stroke="#DE5833" stroke-width="2" stroke-linecap="round"/></svg>',
+    'analytics': '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#FCE9E1"/><path d="M9.5 21v-5M15 21V9M20.5 21v-8" stroke="#DE5833" stroke-width="3" stroke-linecap="round"/></svg>',
+    'collector': '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#FCE9E1"/><ellipse cx="15" cy="9.5" rx="6.5" ry="2.6" fill="#DE5833"/><path d="M8.5 9.5v10c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6v-10M8.5 14.5c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6" fill="none" stroke="#DE5833" stroke-width="2"/></svg>'}
+RCV_NAME = [('news', 'Newsletter service'), ('ads', 'Advertising company'), ('analytics', 'Analytics service'), ('collector', 'Website’s data collector')]
+SHIELD_SM = '<svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6.2c0 5.4-3.5 9.2-8 10.8-4.5-1.6-8-5.4-8-10.8V5z" fill="currentColor"/><path d="M8.6 12l2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+def pane(side, title):
+    tiles = ''.join(f'<div class="rc" role="listitem" data-cat="{c}">{RCV_ICON[c]}<b>{n}</b><span class="cnt" aria-label="arrivals">0</span></div>' for c, n in RCV_NAME)
+    return (f'<div class="pane" data-side="{side}"><div class="pane-head"><span class="dot"></span>{title}</div>'
+            '<div class="mb" aria-hidden="true"><div class="mb-bar"><i></i><i></i><i></i><span class="mb-url">fernleaf.example/newsletter</span></div>'
+            '<div class="mb-page"><div class="mb-brand"><svg viewBox="0 0 24 24"><path d="M4 20c0-9 6-15 16-16-1 10-7 16-16 16Z" fill="#8CC79C"/><path d="M4 20 15 9" stroke="#355B3E" stroke-width="2" stroke-linecap="round"/></svg>Fernleaf Supply</div>'
+            '<h2>Join our newsletter</h2><div class="fld"></div><div class="sbtn">Subscribe</div><div class="thx">✓ You’re subscribed</div></div></div>'
+            f'<div class="edge"><span>Edge of the browser</span>{SHIELD_SM if side == "on" else ""}</div>'
+            f'<div class="rcvs" role="list" aria-label="Receivers">{tiles}</div><p class="sum" aria-live="polite"></p></div>')
+
+pages['demo.html'] = page('demo.html', 'See how it works · Form Guard', 'Same email, two outcomes: a replay of one recorded experiment with and without Form Guard.', f'''
+<div class="wrap"><div class="demo-head"><h1>Same email. Two outcomes.</h1>
+<p class="lede">See what happens before you press Submit.</p>
+<span class="chip warn"><i></i>Replay of a recorded experiment. Not active browser protection.</span>
+<details class="more about"><summary>About this experiment</summary><div class="in">
+<p>Both sides replay one real run of the Leak Lab newsletter scenario, recorded on {DATE} in {e(BROWSER)} (headless, Linux), commit <code>{COMMIT}</code>. The left side shows what the receiving servers logged without protection. The right side shows Form Guard’s own decision log for the same page.</p>
+<p>The email is a made-up test identity, and you can’t type your own here: this page never handles personal information and sends nothing anywhere. The animation timing is stretched so you can follow it; the real requests happened within about 2 seconds.</p>
+<p>To run the actual protection on your machine: <code>npm run demo</code>. Method and all {NSCEN} scenarios: <a href="research.html">Research</a>.</p></div></details></div>
+<div class="replay-bar"><button class="btn primary" id="play">{ico('play')}<span>Replay</span></button>
+<div class="seg" role="group" aria-label="Show side"><button data-side="off" aria-pressed="true">Without</button><button data-side="on" aria-pressed="false">With Form Guard</button></div>
+<span class="status" id="status" aria-live="polite">Press Replay to start both recordings together.</span></div>
+<div class="duo-demo" data-show="off">{pane('off', 'Without Form Guard')}{pane('on', 'With Form Guard')}</div>
+<details class="more"><summary>Inspect every recorded request ({len(off_ev) + len(on_ev)})</summary><div class="in"><div class="ev-cols"><div><h3>Without Form Guard</h3><ol id="ev-off"></ol></div><div><h3>With Form Guard</h3><ol id="ev-on"></ol></div></div></div></details>
+<div class="explain"><div><b>Intended submission</b><p>Pressing Subscribe sends this form’s data to this form’s own address.</p></div><div><b>Unintended disclosure</b><p>Any other copy, or one sent before you pressed Subscribe, even hashed.</p></div><div><b>What’s covered</b><p>Emails and phone numbers in website forms. Not searches, chats or other data.</p></div></div>
+</div>''', extra_head='<link rel="stylesheet" href="assets/demo.css">', scripts='<script src="assets/demo-data.js"></script><script src="assets/demo.js"></script>')
+
+pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard', 'Scenario-level results per browser. Untested browsers are marked Not tested.', f'''
+<div class="wrap"><div class="pagehead center"><h1>How browsers handle what you type</h1>
+<p class="lede narrow">Same {NCASES} lab cases, browser by browser. Pick a scenario.</p>
+<span class="chip warn"><i></i>DuckDuckGo, Brave and Chrome are not tested yet. “Not tested” is not a failure.</span></div>
+<div class="ov-grid" id="overview"></div>
+<div class="tabs" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
+<div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / works</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
+<div class="rows" id="scen-rows" role="tabpanel"></div>
+<div class="rows"><details class="more"><summary>Full technical matrix ({NCASES} cases)</summary><div class="in" id="matrix"></div></details>
+<p class="caption">Measured {DATE}, commit <code>{COMMIT}</code>, {RUNS} runs per case. Select a case to see conditions and receiver evidence. <a href="{GH}/blob/main/docs/mac-benchmark.md">How the other browsers will be tested →</a></p></div>
+<noscript><p class="center">This page needs JavaScript. The same numbers are in <a href="{RAWF}/summary.md">summary.md</a>.</p></noscript>
+</div>''', extra_head='<link rel="stylesheet" href="assets/compare.css">', scripts='<script src="assets/compare-data.js"></script><script src="assets/compare.js"></script>')
+
+CK = '<svg class="ck" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#2E8A55"/><path d="M6.5 11.3l3 3 6-6.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+CHEV = '<svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+SHOP_ART = '''<svg viewBox="0 0 360 300" aria-hidden="true"><ellipse cx="180" cy="268" rx="150" ry="16" fill="#CFE3C9"/>
+<path d="M120 268c-6-60 4-120 40-150" stroke="#355B3E" stroke-width="4" fill="none"/><path d="M160 118c-40-10-70 10-80 40 34 6 64-6 80-40Z" fill="#8CC79C"/><path d="M150 160c40-20 80-10 96 22-36 14-70 6-96-22Z" fill="#6FB585"/><path d="M134 210c-36-8-62 8-70 34 30 6 56-4 70-34Z" fill="#A9D6B4"/>
+<rect x="196" y="190" width="84" height="78" rx="10" fill="#E7A33E"/><rect x="190" y="182" width="96" height="16" rx="6" fill="#D99530"/>
+<path d="M238 182c-4-30 10-52 34-58-2 30-14 50-34 58Z" fill="#8CC79C"/><path d="M238 182c-8-22-26-34-48-34 6 22 22 34 48 34Z" fill="#A9D6B4"/></svg>'''
+pages['proposal.html'] = page('proposal.html', 'Integration concept · Form Guard', 'A proposed integration concept: what Form Guard could look like inside a privacy-focused browser. Not a DuckDuckGo feature.', f'''
+<div class="wrap"><div class="pagehead center"><h1>What it could feel like in a browser</h1>
+<p class="lede narrow">Click the shield. One new line in the privacy panel tells you your email stayed yours.</p>
+<span class="chip warn"><i></i>Proposed integration concept. Not an existing or implemented DuckDuckGo feature.</span></div>
+<div class="cx-wrap"><div class="cx">
+<div class="cx-tabs"><span class="dots"><i></i><i></i><i></i></span><span class="cx-tab"><svg viewBox="0 0 24 24"><path d="M4 20c0-9 6-15 16-16-1 10-7 16-16 16Z" fill="#8CC79C"/></svg>Fernleaf Supply</span></div>
+<div class="cx-bar"><span class="cx-nav" aria-hidden="true"><svg viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg viewBox="0 0 18 18"><path d="m7 4 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+<div class="cx-addr"><button class="shield-btn" aria-expanded="false" aria-controls="pp" aria-label="Privacy protections for this site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6.2c0 5.4-3.5 9.2-8 10.8-4.5-1.6-8-5.4-8-10.8V5z" fill="currentColor"/><path d="M8.6 12l2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span>fernleaf.example</span></div></div>
+<div class="cx-page" aria-hidden="true"><div class="cx-art">{SHOP_ART}</div><div class="cx-copy"><span class="k">Fernleaf Supply</span><h2>10% off your first order</h2><p>Join the newsletter for seasonal planting tips.</p><div class="cx-fld">jane@example.test</div><div class="cx-sub">Subscribe</div><div class="cx-ok">{CK.replace('class="ck"', '')}You’re subscribed</div></div></div>
+</div>
+<span class="hint" aria-hidden="true">Click the shield</span>
+<div class="pp" id="pp" role="dialog" aria-label="Privacy protections (concept)" hidden>
+<div class="pp-top"><div class="pp-badges" aria-hidden="true"><span>{RCV_ICON['ads']}</span><span>{RCV_ICON['analytics']}</span><span>{RCV_ICON['collector']}</span></div>
+<div class="site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c0-9 6-15 16-16-1 10-7 16-16 16Z" fill="#8CC79C"/></svg>fernleaf.example</div>
+<p><b>Your email was protected.</b> Your signup still worked.</p></div>
+<ul>
+<li><div class="row">{CK}<span class="grow">Secure connection</span></div></li>
+<li><div class="row">{CK}<span class="grow">Known trackers blocked</span></div></li>
+<li><div class="row">{CK}<span class="grow">Cookies managed</span></div></li>
+<li class="fg"><button id="fg-row" aria-expanded="false" aria-controls="fg-detail">{CK}<span class="grow"><b>Form Guard</b><span class="prop">Proposed</span><small>2 unintended sharing attempts stopped</small></span>{CHEV}</button>
+<div class="pp-detail" id="fg-detail" hidden><div><span class="si ok"><svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>Analytics service, before you pressed Subscribe</div><div><span class="si ok"><svg viewBox="0 0 16 16"><path d="M4 8h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>The site’s data collector, as a hashed copy</div><div><span class="si ok"><svg viewBox="0 0 16 16"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Newsletter service: your signup was delivered</div></div></li>
+</ul><div class="pp-foot">Concept with illustrative numbers · not a shipping interface</div></div>
+</div>
+<p class="caption cx-label">The other rows are generic placeholders, not copies of any browser’s interface.</p>
+
+<section><div class="sec-head"><h2>Under the hood</h2><p class="lede">Form Guard would sit next to tracker blocking: one checks where requests go, the other checks what they carry.</p></div>
+<div class="arch">{ARCH}</div>
+<details class="more"><summary>Today’s research prototype vs. a production feature</summary><div class="in"><div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
 <tr><td>Where it runs</td><td>An external Node process driving Chromium over the DevTools Protocol</td><td>Inside the browser: content-scope-scripts plus native request hooks</td></tr>
-<tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network delegate or interception</td></tr>
+<tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network interception</td></tr>
 <tr><td>Field state</td><td>Pulled from an isolated world on each decision (about {PP['on']['guard_pull_ms_per_request']['median']} ms under load)</td><td>Pushed into shared browser state; microseconds</td></tr>
-<tr><td>Failure mode</td><td>Fail-open if field state isn’t available within 250 ms</td><td>Must be designed fail-closed for pending submits</td></tr>
+<tr><td>Failure mode</td><td>Fail-open if field state isn’t available within 250 ms</td><td>Designed fail-closed for pending submits</td></tr>
 <tr><td>Coverage</td><td>Chromium only; WebSocket and WebRTC not covered</td><td>Per-platform engines (WebKit, Chromium/WebView2, Android WebView)</td></tr>
 <tr><td>Breakage handling</td><td>Local JSON config</td><td>Remote Privacy Configuration, staged rollout, breakage reports</td></tr>
-<tr><td>Evidence</td><td>Leak Lab on synthetic pages</td><td>Plus real-site crawls and breakage telemetry that respects privacy</td></tr>
-</tbody></table></div></section></div>''')
+<tr><td>Evidence</td><td>Leak Lab on synthetic pages</td><td>Plus real-site crawls and privacy-respecting breakage reports</td></tr>
+</tbody></table></div></div></details>
+<details class="more"><summary>How each existing component would be used</summary><div class="in"><ul class="clean">
+<li>{ico('check')}<span><b>Tracker Radar / Web Tracking Protections</b> keep deciding which domains may load. Form Guard doesn’t rely on them, because many form leaks go to first-party collectors those lists can’t cover.</span></li>
+<li>{ico('check')}<span><b>Content Scope Scripts</b> would host the field observer, in an isolated world the page can’t read.</span></li>
+<li>{ico('check')}<span><b>Privacy Configuration</b> would hold the flag, site exceptions and explicitly allowed endpoints.</span></li>
+<li>{ico('check')}<span><b>Native network enforcement</b> would run the matcher and policy on each request.</span></li>
+<li>{ico('check')}<span><b>Privacy Dashboard</b> would explain what was stopped, per site.</span></li></ul></div></details>
+</section></div>''', extra_head='<link rel="stylesheet" href="assets/concept.css">', scripts='<script src="assets/concept.js"></script>')
 
 DOCS = [('README.md', 'Project overview', 'What was built, how to run it, headline results.'), ('docs/architecture.md', 'Architecture', 'Observer, matcher, policy rules, CDP plumbing.'),
         ('docs/threat-model.md', 'Threat model', 'Adversary, scope, assumptions and what is out of scope.'), ('docs/limitations.md', 'Limitations', 'Every known gap, with the case that shows it.'),
