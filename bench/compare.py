@@ -15,10 +15,10 @@ L = ['| Scenario | Case | Kind | What | ' + ' | '.join(cols) + ' |', '| --- | --
 for (sc, cid), v in cases.items():
     L.append(f"| {sc} | {cid} | {v['kind']} | {v['label']} | " + ' | '.join(v.get(c, '—') for c in cols) + ' |')
 md = '# Cross-browser comparison\n\nCells: leak/unsupported/policy/residual = runs where the identifier reached the receiver; legit = runs delivered as expected. Denominators count valid runs only; inconclusive runs (harness errors or listed in exclusions.json) are shown separately.\n\n' + '\n'.join(L) + '\n'
-# Blocklist canary: S4 sends to connect.facebook.net (a known tracker). A browser whose
-# tracker blocklist is active should stop it; if a 'brave' or 'duckduckgo' column shows
-# S4 delivered in every run, its lists were probably not loaded: treat that run as invalid.
+# Known-tracker check: S4 sends to connect.facebook.net. If a 'brave' or 'duckduckgo' column shows
+# S4 delivered in every run, do NOT invalidate it automatically: check list readiness
+# independently and whether S4 is representative for that browser's list (it may be a real gap).
 s4 = cases.get(('newsletter', 'S4'), {})
 warn = [c for c in cols if any(k in c for k in ('brave', 'duckduckgo')) and (c + '#') in s4 and s4[c + '#'][1] > 0 and s4[c + '#'][0] == s4[c + '#'][1]]
-if warn: md += '\n**Canary warning:** S4 (known tracker hostname) reached the receiver in every run for: ' + ', '.join(warn) + '. Check that the browser\'s blocklists were active before using these columns.\n'
+if warn: md += '\n**Canary warning:** S4 (known tracker hostname) reached the receiver in every run for: ' + ', '.join(warn) + '. Check list readiness independently and whether S4 is representative for that browser before interpreting it; this alone does not invalidate the column.\n'
 open(os.path.join(sys.argv[1], 'comparison.md'), 'w').write(md); print(md)

@@ -54,7 +54,7 @@ Form Guard is three independent parts. The measurement never uses the protection
 | Where decisions run | A Node process over the DevTools Protocol | In-browser: a content-scope-scripts feature plus native request hooks |
 | Request visibility | Chromium network stack, all resource types CDP pauses | C-S-S wraps fetch, XHR, sendBeacon, image/script `src`, `WebSocket.send` and `form.submit`; native layers add URL checks |
 | Engines | Chromium only | WebKit (Apple), Android WebView, WebView2 (Windows): body visibility differs per platform |
-| Overhead | CDP round trips per request (measured; prototype-only) | Matcher cost only (measured separately) |
+| Overhead | CDP round trips per request (measured) | Expected: mostly matcher cost (matcher measured separately; native total not built or measured) |
 | Config | `config/form-guard.json` (privacy-configuration shape) | `features/form-guard.json` in privacy-configuration, remote exceptions |
 
 Nothing in this repository runs inside a DuckDuckGo app.

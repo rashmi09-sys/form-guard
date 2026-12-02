@@ -30,7 +30,7 @@ Form Guard is a **research prototype**. It is not production-ready and makes no 
 ## Measurement limitations
 
 - All results come from **controlled synthetic pages** with synthetic identifiers. No public website was crawled. Real-site breakage is unknown.
-- Linux results use **Chrome for Testing in headless mode**, with `--ignore-certificate-errors` and `--host-resolver-rules`. Branded Chrome, Brave and DuckDuckGo must be run with the macOS protocol (`docs/mac-benchmark.md`).
+- Linux results use **Chrome for Testing in headless mode**, with `--ignore-certificate-errors` and `--host-resolver-rules`. Branded Chrome, Brave and DuckDuckGo were measured only in a 2-scenario macOS pilot (`docs/browser-benchmark-2026-12-02.md`), under different conditions: Chrome and Brave automated in visible windows, DuckDuckGo by hand in its normal profile on port 8443. DuckDuckGo's known-tracker case is inconclusive.
 - Each run uses a fresh profile, but cases within one run share a browser session, so per-case intervals are not independent.
 - The driver uses CDP trusted input. Typing into out-of-process iframes is verified and retried. Remaining harness failures are recorded per run and shown in the summary.
 

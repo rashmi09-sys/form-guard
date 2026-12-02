@@ -10,6 +10,8 @@ It has two independent halves:
 - **Form Guard**: real enforcement in real Chromium, pausing every request in the network stack over the DevTools Protocol. This is **research instrumentation**, not a shipping browser feature. `docs/architecture.md` describes how a production version would differ.
 
 > Independent research. Not affiliated with or endorsed by DuckDuckGo. Synthetic identifiers and controlled local sites only; no public website was crawled.
+>
+> Built with extensive AI assistance: most code, documents and commits were written with Claude (commits are authored as Claude). Experiment design decisions, every macOS browser run and the result reviews were done by the author.
 
 ![Live demo: same page, same synthetic email, without and with Form Guard](docs/demo-screenshot.png)
 
@@ -42,7 +44,7 @@ Evidence is what the Leak Lab receivers recorded ([summary](results/2026-12-01-l
 - **Performance:**
   - Matcher: 130 µs median for a realistic 10 KB analytics body with 4 values (reference scanner 258 µs) and 15 µs at ≤1 KB. **It misses the 50 µs target at 10 KB.**
   - The guard's decision takes 6 µs per request (28 µs with values).
-  - The CDP prototype adds substantial page-load overhead (182 → 497 ms on a 120-resource page). That is prototype-only.
+  - The CDP prototype adds substantial page-load overhead (182 → 497 ms on a 120-resource page). That cost comes from the out-of-process prototype; a native implementation is expected to avoid most of it, but this has not been built or measured.
 <!-- RESULTS:END -->
 
 ## macOS browser pilot (2 December 2026, MacBook Air M1, real installed browsers)
@@ -58,7 +60,7 @@ Newsletter and phone scenarios only: 11 disclosure cases and 2 legitimate submis
 | Brave 1.100.59, Shields Aggressive | 12/33 (known tracker + first-party collector cases) | 6/6 |
 | DuckDuckGo 1.218.0, default (manual) | 0/30, 1 case inconclusive | 6/6 |
 
-- **Measured gap:** a SHA-256 of the typed email sent to the form's *own origin* before submission reached the receiver in every run in Chrome, both Brave modes and DuckDuckGo; Form Guard stopped it in every run. Destination lists cannot see this by design; only a value-based rule can.
+- **Measured gap:** a SHA-256 of the typed email sent to the form's *own origin* before submission reached the receiver in every run in Chrome, both Brave modes and DuckDuckGo; Form Guard stopped it in every run. Destination lists cannot see this by design. A value-based rule is one way to address it; consent-aware or information-flow approaches are others.
 - **DuckDuckGo's known-tracker case (S4) is inconclusive, not a failure:** its list blocks only specific `facebook.net` paths, which our test URL did not use, and the explicit `:8443` port in that run would also stop its path rules from matching.
 - A pilot with synthetic identities on controlled local pages. It does not measure overall browser privacy, and it does not show Form Guard is better overall.
 
@@ -74,7 +76,7 @@ The idea of matching typed values (including hashes and encodings) in outgoing r
 - A trusted, user-activated submit authorises **one recipient** (the form action) to receive **that form's plaintext data** for 5 s. Racing trackers to other destinations, hashed copies, other forms' values and late replays stay blocked. A user's click on a link may carry a plaintext value in a top-level navigation (SSO `login_hint`).
 - It isolates values **per form and per frame**.
 - It closes the **same-tick** race by pulling field state while the request is paused.
-- It **fails closed** on bodies it can't inspect.
+- It **fails closed** on bodies it can't inspect (but if field state can't be fetched within 250 ms the request continues: a documented fail-open path).
 - It is evaluated for **breakage and block rate**, with receiver-side evidence and an independent oracle.
 
 ## Quick start

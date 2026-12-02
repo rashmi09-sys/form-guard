@@ -17,5 +17,3 @@ Cells: leak/unsupported/policy/residual = runs where the identifier reached the 
 | phone | S8a | leak | sha256(E.164) → unknown third party | 3/3 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 | 3/3 |
 | phone | S8b | leak | digits with country code → first-party collector | 0/3 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 | 3/3 |
 | phone | C1p | legit | native form POST to shop.test/callback | 3/3 (+1 inconclusive) | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
-
-**Canary warning:** S4 (known tracker hostname) reached the receiver in every run for: duckduckgo-macos-1.218.0-default-guard-off (duckduckgo-macos-1.218.0-default). Check that the browser's blocklists were active before using these columns.

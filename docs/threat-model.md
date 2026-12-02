@@ -8,7 +8,7 @@
 
 | ID | Adversary | Assumed capabilities | In scope |
 | --- | --- | --- | --- |
-| A1 | Third-party tag (pixel, analytics, session replay) | Full DOM access in the page world; reads fields; hashes and encodes; sends via fetch, XHR, beacon, image, keepalive, worker, WebSocket, frames | Yes (WebSocket frames: no, reported) |
+| A1 | Third-party tag (pixel, analytics, session replay) | Full DOM access in the page world; reads fields; hashes and encodes; sends via fetch, XHR, beacon, image, keepalive, worker, WebSocket, frames | Yes for page and iframe requests; dedicated workers paused but coverage not claimed (one case); WebSocket frames: no, reported |
 | A2 | First-party collector (server-side tagging, tag gateway, the site's own analytics) | As A1, plus same-origin and same-site endpoints | Yes |
 | A3 | Unknown or new tracker domain | On no blocklist | Yes |
 | A4 | Adaptive adversary aware of Form Guard | Keyed hashes, encryption, splitting, racing the submission to the action URL | Documented bypasses (see limitations) |

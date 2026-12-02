@@ -29,7 +29,7 @@ Date: 2 December 2026 · Linux matrix measured at commit `024e3e0`; macOS pilot 
 - **Performance:**
   - Matcher: 130 µs median for a realistic 10 KB body with 4 values (reference 258 µs); 15 µs at ≤ 1 KB. **The 50 µs target is missed at 10 KB.**
   - The guard's decision takes 6 µs per request (28 µs with values).
-  - Prototype page-load overhead is 182 → 497 ms (CDP, prototype-only).
+  - Prototype page-load overhead is 182 → 497 ms (CDP round trips; native overhead is a hypothesis, not measured).
 
 ## What changed in this round
 

@@ -16,7 +16,7 @@ Open **Terminal** and run:
 # Homebrew (skip if `brew --version` already works)
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-brew install node@22 mkcert nss git
+brew install node@22 mkcert git
 echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 node --version          # must print v22.18 or newer
 python3 --version       # if macOS asks to install developer tools, accept
@@ -48,7 +48,7 @@ Follow the on-screen steps. Brave opens twice. The first time, wait 2 minutes fo
 ./bench/mac/run-automated.sh
 ```
 
-This runs every scenario 10 times in each of:
+This runs every scenario 10 times (set `RUNS` and `SCENARIOS` to run fewer) in each of:
 
 - Chrome (default)
 - Brave Standard
@@ -56,61 +56,31 @@ This runs every scenario 10 times in each of:
 - Chrome for Testing without protection
 - Chrome for Testing **with Form Guard**
 
-Browser windows don't appear (headless). Hostnames are mapped inside each browser, so `/etc/hosts` isn't touched.
+Chrome and both Brave runs open **visible** browser windows (don't touch them while they run); the two Chrome for Testing runs are headless. Each run uses a fresh throw-away profile. Hostnames are mapped inside each browser process, so `/etc/hosts` isn't touched.
 
 For a quicker first look, use `RUNS=3 ./bench/mac/run-automated.sh` (about 25 minutes).
 
-**Canary check:** scenario `newsletter/S4` sends to `connect.facebook.net`, a known tracker. If Brave shows S4 delivered in every run, its lists weren't loaded and the Brave numbers are invalid. `comparison.md` prints a warning when that happens.
+**Known-tracker check:** scenario `newsletter/S4` sends to `connect.facebook.net`. If a blocklist browser delivers S4 in every run, don't treat its column as invalid automatically. Check list readiness independently (for Brave, the `brave://components` versions recorded during preparation) and whether S4 is representative for that browser's list: DuckDuckGo, for example, blocks only specific `facebook.net` paths. A delivery may be a real gap. `comparison.md` prints a reminder when this happens.
 
 ## 2. DuckDuckGo for macOS (manual, because it can't be automated)
 
-**2a. One-time setup.** This adds Leak Lab hostnames to `/etc/hosts` and trusts a local certificate, and asks for your password:
+DuckDuckGo has no command-line profile or host-mapping options, so this is the only part that temporarily changes system settings. One script does the setup, runs an unprivileged test server, and restores everything:
 
 ```bash
-./bench/mac/setup.sh
+./bench/mac/ddg-run.sh
 ```
 
-**2b. Start the Leak Lab server** in its own Terminal window, and keep it open:
+What it does, in order:
 
-```bash
-sudo "$(which node)" packages/leak-lab/src/server.ts --port 443 --results results/$(date -u +%Y-%m-%d)-mac
-```
+1. Registers cleanup **before** any change, so success, an error or Ctrl-C all restore the Mac.
+2. Backs up `/etc/hosts` (refuses to overwrite an existing backup) and adds one marked block of Leak Lab hostnames, including `connect.facebook.net`. It asks for your password.
+3. Creates a **dedicated, experiment-only** test certificate authority in `.tmp/leaklab-ca` (never your default mkcert CA), records its fingerprint and trusts it.
+4. Starts the Leak Lab server **without root** on port **8443**; every lab URL carries `:8443`. (This changes how some blocklists match: see the DuckDuckGo S4 note in `browser-benchmark-2026-12-02.md`.)
+5. Opens DuckDuckGo at `https://lab.test:8443/manual`.
 
-**2c. In DuckDuckGo:**
+In DuckDuckGo: keep protections at their defaults, enter the browser label shown in Terminal (for example `duckduckgo-macos-1.218.0-default`), then for each scenario click **Start a new run**, open the scenario page, follow the on-screen steps (enter the shown value; don't accept Duck Address autofill), close the tab and click **Record result**. The pilot did 3 runs each of `newsletter` and `phone`. Press Enter in Terminal when done.
 
-1. Turn **off** the DuckDuckGo VPN if you use it.
-2. Keep all protections at their defaults.
-3. Open **https://lab.test/manual**.
-4. Enter the browser label, e.g. `duckduckgo-macos-1.123.0-default` (use your real version).
-5. Pick a scenario, then click **Start a new run** and **Open the scenario page**.
-6. Follow the numbered steps exactly:
-   - **Paste** the shown value in one go (Cmd+V).
-   - Press **Tab** to leave a field.
-   - Click **Submit** when told.
-   - If DuckDuckGo offers to fill or create a Duck Address, dismiss it and paste the shown value.
-7. Close the scenario tab, return to the manual page, and click **Record result**.
-
-Do **5 runs** of each scenario in the **core set**:
-
-- `newsletter`
-- `phone`
-- `race`
-- `multiform`
-- `iframe`
-- `bodies`
-- `unsupported`
-
-That's 35 runs, about 45 minutes. If you have time, do the rest of the list too.
-
-Screen-record the session (Cmd+Shift+5) as supporting evidence.
-
-**2d. When finished:**
-
-```bash
-./bench/mac/teardown.sh                 # removes the /etc/hosts entries (important: it restores real Facebook)
-python3 bench/analyse.py results/<date>-mac
-python3 bench/compare.py results/<date>-mac
-```
+On exit the script packages the results to `~/Desktop/mac-pilot-ddg.zip` and runs `bench/mac/teardown.sh`, which removes the hosts block and checks the file against the backup, removes trust for the test CA, **verifies by fingerprint** that it is gone from the System keychain, the login keychain and Java's trust store, and only then deletes the CA's private key. If anything can't be verified it keeps the files and prints exact removal commands. Manual recovery at any time: `./bench/mac/teardown.sh`.
 
 ## 3. Send back
 
@@ -120,5 +90,5 @@ The whole `results/<date>-mac/` folder (or commit and push it), the two Brave se
 
 - Defaults and non-default modes (Brave Aggressive) are separate columns.
 - The known-tracker case (S4) is included on purpose. Blocklist browsers *should* win it, and that must be reported.
-- DuckDuckGo results come from fewer, manual runs, and are reported as such.
-- No claim that Form Guard is better is made from fewer than the runs above. Every cell shows `k/n`.
+- DuckDuckGo results come from fewer, manual runs, in its normal profile and on port 8443, and are reported as such.
+- No claim that Form Guard is better overall is made. Every cell shows `k/n`, and inconclusive or excluded runs are listed with reasons (`annotations.json`, `exclusions.json`).

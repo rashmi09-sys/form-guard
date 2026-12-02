@@ -171,3 +171,10 @@ code{overflow-wrap:anywhere}
 @media(max-width:600px){.hero-stage{overflow:hidden;margin-left:-24px;margin-right:-24px}.hero-stage svg{width:118%;margin-left:-9%}.pause-btn{right:30px}}
 @media(max-width:480px){.chip{font-size:12.5px;padding:5px 10px}.hero .chip{font-size:12px;white-space:nowrap}h1{font-size:40px}}
 @media(max-width:600px){section{padding:44px 0}.sec-head{margin-bottom:22px}}
+/* roadmap */
+.rm-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:14px}
+.rm{display:flex;flex-direction:column;gap:6px;padding:18px 20px}
+.rm h3{font-size:17px;margin:4px 0 2px}.rm .chip{align-self:flex-start;font-size:12px}
+.rm dl{display:grid;grid-template-columns:84px 1fr;gap:4px 10px;margin:0;font-size:14px;line-height:1.45}
+.rm dt{color:var(--mute)}.rm dd{margin:0}
+@media(max-width:700px){.rm-grid{grid-template-columns:1fr}.rm dl{grid-template-columns:1fr}.rm dd{margin-bottom:6px}}
