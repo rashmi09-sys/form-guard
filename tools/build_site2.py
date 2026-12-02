@@ -17,7 +17,7 @@ PM = json.load(open(os.path.join(MAIN, 'perf-matcher.json')))
 PP = json.load(open(os.path.join(MAIN, 'perf-pageload.json')))
 PR = json.load(open(os.path.join(MAIN, 'privacy-regression.json')))
 DIRNAME = os.path.basename(MAIN.rstrip('/'))
-RAW = f'{GH}/tree/main/results/{DIRNAME}'
+RAW = f'{GH}/tree/main/results/{DIRNAME}'; RAWF = f'{GH}/blob/main/results/{DIRNAME}'
 COMMIT = META['commit']; BROWSER = META['browserCliVersion']; DATE = META['date'][:10]
 e = lambda s: html.escape(str(s))
 
@@ -151,7 +151,6 @@ def page(fname, title, desc, body, extra_head='', scripts=''):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css">{extra_head}</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="brand" href="index.html">{LOGO}Form Guard</a>
@@ -372,18 +371,14 @@ python3 bench/analyse.py results/&lt;dir&gt;     # summary from receiver evidenc
 npm run privacy                           # R1–R5 privacy regression</code></pre></section>
 
 <section id="raw"><h2>Raw evidence</h2>
-<ul><li><a href="{RAW}/summary.md">summary.md</a> and <a href="{RAW}/summary.json">summary.json</a>: per-case counts</li>
-<li><a href="{RAW}/{OFF}.raw-arrivals.jsonl">Receiver log, no protection</a> · <a href="{RAW}/{ON}.raw-arrivals.jsonl">receiver log, Form Guard</a></li>
-<li><a href="{RAW}/{ON}.guard-log.jsonl">Form Guard decision log</a> (value-free)</li>
-<li><a href="{RAW}/perf-matcher.json">perf-matcher.json</a> · <a href="{RAW}/perf-pageload.json">perf-pageload.json</a> · <a href="{RAW}/privacy-regression.json">privacy-regression.json</a></li></ul>
+<ul><li><a href="{RAWF}/summary.md">summary.md</a> and <a href="{RAWF}/summary.json">summary.json</a>: per-case counts</li>
+<li><a href="{RAWF}/{OFF}.raw-arrivals.jsonl">Receiver log, no protection</a> · <a href="{RAWF}/{ON}.raw-arrivals.jsonl">receiver log, Form Guard</a></li>
+<li><a href="{RAWF}/{ON}.guard-log.jsonl">Form Guard decision log</a> (value-free)</li>
+<li><a href="{RAWF}/perf-matcher.json">perf-matcher.json</a> · <a href="{RAWF}/perf-pageload.json">perf-pageload.json</a> · <a href="{RAWF}/privacy-regression.json">privacy-regression.json</a></li></ul>
 <p class="mute small">Logs contain only synthetic identities generated for each run.</p></section>
 
 <section id="cases"><h2>All {NCASES} cases</h2>
-<h3>Leaks that should be stopped</h3>{tbl('leak', 'delivered')}
-<h3>Functions that should keep working</h3>{tbl('legit', 'worked', True)}
-<h3>Unsupported transports (not counted)</h3>{tbl('unsupported', 'delivered')}
-<h3>Allowed by a stated policy rule</h3>{tbl('policy', 'delivered')}
-<h3>Known weakness</h3>{tbl('residual', 'delivered')}</section>
+<p>The same per-case numbers, browser by browser and with receiver evidence for each case, are in the <a href="compare.html">scenario-level comparison</a>. Groups: 36 leaks that should be stopped (Form Guard: 0 of 36 cases delivered), 18 functions that should keep working (17 of 18 work; C11 doesn’t), 2 unsupported transports (A7a WebSocket delivered; A7b worker stopped but not claimed), 3 allowed by a stated policy rule (A1c, A4c, A5x) and 1 known weakness (A8a).</section>
 </div>''')
 
 pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard', 'Scenario-level results per browser. Untested browsers are labelled Not tested.', f'''
@@ -439,7 +434,7 @@ pages['proposal.html'] = page('proposal.html', 'How it could fit · Form Guard',
 </div></section>
 
 <section><h2>Research instrumentation today vs. a production feature</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
+<div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
 <tr><td>Where it runs</td><td>An external Node process driving Chromium over the DevTools Protocol</td><td>Inside the browser: content-scope-scripts plus native request hooks</td></tr>
 <tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network delegate or interception</td></tr>
 <tr><td>Field state</td><td>Pulled from an isolated world on each decision (about {PP['on']['guard_pull_ms_per_request']['median']} ms under load)</td><td>Pushed into shared browser state; microseconds</td></tr>

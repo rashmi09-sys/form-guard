@@ -2,7 +2,6 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How it could fit · Form Guard</title><meta name="description" content="A proposed integration concept: how Form Guard could complement existing browser privacy protections.">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/style.css"></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap"><a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#22201D"/><rect x="5.5" y="11" width="21" height="10" rx="3.2" fill="#FAF6F1"/><path d="M9.5 16h6.5" stroke="#DE5833" stroke-width="2.2" stroke-linecap="round"/><circle cx="22" cy="16" r="2.3" fill="#2E8A55"/></svg>Form Guard</a>
@@ -49,7 +48,7 @@
 </div></section>
 
 <section><h2>Research instrumentation today vs. a production feature</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
+<div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
 <tr><td>Where it runs</td><td>An external Node process driving Chromium over the DevTools Protocol</td><td>Inside the browser: content-scope-scripts plus native request hooks</td></tr>
 <tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network delegate or interception</td></tr>
 <tr><td>Field state</td><td>Pulled from an isolated world on each decision (about 19.01 ms under load)</td><td>Pushed into shared browser state; microseconds</td></tr>
