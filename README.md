@@ -43,8 +43,28 @@ Evidence is what the Leak Lab receivers recorded ([summary](results/2026-12-01-l
   - Matcher: 130 µs median for a realistic 10 KB analytics body with 4 values (reference scanner 258 µs) and 15 µs at ≤1 KB. **It misses the 50 µs target at 10 KB.**
   - The guard's decision takes 6 µs per request (28 µs with values).
   - The CDP prototype adds substantial page-load overhead (182 → 497 ms on a 120-resource page). That is prototype-only.
-- **Not yet measured: DuckDuckGo, Brave, branded Chrome.** Run [`docs/mac-benchmark.md`](docs/mac-benchmark.md).
 <!-- RESULTS:END -->
+
+## macOS browser pilot (2 December 2026, MacBook Air M1, real installed browsers)
+
+Newsletter and phone scenarios only: 11 disclosure cases and 2 legitimate submissions, 3 runs each. Full method, conditions and caveats: [`docs/browser-benchmark-2026-12-02.md`](docs/browser-benchmark-2026-12-02.md). Raw receiver evidence: [`results/2026-12-02-mac-pilot/`](results/2026-12-02-mac-pilot/), [`results/2026-12-02-mac-pilot-ddg/`](results/2026-12-02-mac-pilot-ddg/).
+
+| Browser and configuration | Disclosures stopped | Legitimate submissions worked |
+| --- | --- | --- |
+| Chromium + Form Guard (research build) | 33/33 | 6/6 |
+| Chromium baseline (Chrome for Testing 158) | 0/33 | 6/6 |
+| Chrome 158, default | 0/33 | 6/6 |
+| Brave 1.100.59, Shields Standard | 3/33 (known tracker only) | 6/6 |
+| Brave 1.100.59, Shields Aggressive | 12/33 (known tracker + first-party collector cases) | 6/6 |
+| DuckDuckGo 1.218.0, default (manual) | 0/30, 1 case inconclusive | 6/6 |
+
+- **Measured gap:** a SHA-256 of the typed email sent to the form's *own origin* before submission reached the receiver in every run in Chrome, both Brave modes and DuckDuckGo; Form Guard stopped it in every run. Destination lists cannot see this by design; only a value-based rule can.
+- **DuckDuckGo's known-tracker case (S4) is inconclusive, not a failure:** its list blocks only specific `facebook.net` paths, which our test URL did not use, and the explicit `:8443` port in that run would also stop its path rules from matching.
+- A pilot with synthetic identities on controlled local pages. It does not measure overall browser privacy, and it does not show Form Guard is better overall.
+
+## Tracker Radar Collector integration (research fork)
+
+The matcher also runs as **`FormLeakCollector`** in a fork of DuckDuckGo's open-source [Tracker Radar Collector](https://github.com/duckduckgo/tracker-radar-collector): branch [`rashmi09-sys/tracker-radar-collector@form-leak-collector`](https://github.com/rashmi09-sys/tracker-radar-collector/tree/form-leak-collector), design and results in [`docs/form-leak/DESIGN.md`](https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/docs/form-leak/DESIGN.md). Opt-in, never submits, authorised test hosts only, no identifiers in its output. On its own fixture it found 20/20 disclosures across two concurrent crawls with no false positives, and it adds no new failures to upstream's lint, type-check or test suites. It builds on Leaky Forms (2022), which detects more fields and more transformations. It is not submitted upstream, and Tracker Radar Detector does not consume its output.
 
 ## What is new versus prior work
 
