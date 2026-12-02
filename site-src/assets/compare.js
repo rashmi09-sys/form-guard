@@ -44,8 +44,8 @@
     var stopped = L.filter(function (c) { return c.r[b.id].d === 0; }).length, works = G.filter(function (c) { return c.r[b.id].ok === c.r[b.id].n; }).length;
     var part = L.length < leaks.length ? '<span class="d">Pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested' + (nInc ? '; ' + nInc + ' inconclusive, not counted' : '') + (nLx ? '; the other ' + nLx + ' are shown from the full Linux matrix (dashed), not counted here' : '') + '</span>' : '';
     return '<div class="ov' + (b.guard ? ' fg' : '') + '"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.config) + ' \u00b7 ' + esc((b.meta && b.meta.version) || '') + '</span>' +
-      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped</span>' +
-      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked</span>' + part + '</div>';
+      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped in every run</span>' +
+      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked in every run</span>' + part + '</div>';
   }).join('');
 
   // Scenario filters
@@ -59,7 +59,7 @@
       if (win) better.push(b.name + ' (' + b.config + ') beats Form Guard on ' + c.id + ': ' + c.l); });
   });
   var bx = $('#better');
-  if (bx) bx.innerHTML = better.length ? '<div class="notice"><span><b>Where other browsers do better (' + better.length + ')</b><ul>' + better.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></span></div>' : (comp.length ? '<p class="caption">No measured case where a tested browser outperformed Form Guard.</p>' : '');
+  if (bx) bx.innerHTML = better.length ? '<div class="notice"><span><b>Where other browsers do better (' + better.length + ')</b><ul>' + better.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></span></div>' : (comp.length ? '<p class="caption">No tested competing browser outperformed Form Guard within this Mac pilot. The wider Linux benchmark includes documented compatibility failures and unsupported cases.</p>' : '');
   // Measured gaps: leak cases Form Guard stopped in every run while EVERY tested comparison browser
   // (valid runs only) let the value through in every run.
   var gx = $('#gaps');

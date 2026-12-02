@@ -27,7 +27,7 @@ def tot(tag, kind, legit=False):
 LK_OFF, NLK = tot(OFF, 'leak'); LK_ON, _ = tot(ON, 'leak'); LG_OFF, NLG = tot(OFF, 'legit', True); LG_ON, _ = tot(ON, 'legit', True)
 on_idx = {(c['scenario'], c['id']): c for c in S[ON]['cases']}
 off_idx = {(c['scenario'], c['id']): c for c in S[OFF]['cases']}
-NCASES = len(S[ON]['cases']); NSCEN = len(META['scenarios']); RUNS = META['runs']
+NCASES = len(S[ON]['cases']); NLK_CASES = sum(1 for c in S[ON]['cases'] if c['kind'] == 'leak'); NLG_CASES = sum(1 for c in S[ON]['cases'] if c['kind'] == 'legit'); NSCEN = len(META['scenarios']); RUNS = META['runs']
 HERR = sum(len(S[t].get('harness_errors') or []) for t in S)
 
 def wilson_upper(k, n, z=1.96):
@@ -274,20 +274,20 @@ pages['research.html'] = page('research.html', 'Research · Form Guard', 'Resear
 
 <section id="results"><h2>Full matrix results (Linux, Chromium with and without Form Guard)</h2>
 <p class="mute small">All {NSCEN} scenarios, {RUNS} runs each, commit <code>{COMMIT}</code>, {DATE}. Form Guard and an unprotected Chromium only; no other browser is in this matrix.</p>
-<div class="card my"><div class="result-line"><span class="figure-num g">{LK_ON}/{NLK}</span><p>in-scope leak attempts delivered with Form Guard (without: {LK_OFF}/{NLK}). With zero deliveries in {NLK} attempts, the 95% upper confidence bound (Wilson) is {UP_LEAK:.1f}%.</p></div>
-<div class="result-line"><span class="figure-num">{LG_ON}/{NLG}</span><p>legitimate functions worked with Form Guard (without: {LG_OFF}/{NLG}).</p></div></div>
+<div class="card my"><div class="result-line"><span class="figure-num g">{LK_ON}/{NLK}</span><p>in-scope leak case-runs delivered with Form Guard ({NLK_CASES} cases × {RUNS} runs; without: {LK_OFF}/{NLK}). With zero deliveries in {NLK} attempts, the 95% upper confidence bound (Wilson) is {UP_LEAK:.1f}%.</p></div>
+<div class="result-line"><span class="figure-num">{LG_ON}/{NLG}</span><p>legitimate case-runs worked with Form Guard ({NLG_CASES} cases × {RUNS} runs; without: {LG_OFF}/{NLG}).</p></div></div>
 <p>This is not “100% protection against tracking”. It means none of the in-scope attempts in these {len([c for c in S[ON]['cases'] if c['kind']=='leak'])} controlled cases got through. Real sites will do things these pages don’t.</p>{v1_note}</section>
 
 
 <section id="pilot"><h2>macOS browser pilot (real installed browsers)</h2>
-<p>A smaller, separate experiment on a MacBook Air M1 (macOS 26.5.2), 2 December 2026: the newsletter and phone scenarios only, 11 disclosure cases and 2 legitimate submissions, 3 runs each, synthetic identities, receiver-side evidence. It is a pilot, not a general browser comparison.</p>
-<div class="scroll" tabindex="0" role="region" aria-label="macOS pilot results"><table class="tbl"><thead><tr><th>Browser and configuration</th><th class=n>Disclosures stopped</th><th class=n>Legitimate submissions worked</th></tr></thead><tbody>
+<p>A smaller, separate experiment on a MacBook Air M1 (macOS 26.5.2), 2 December 2026: the newsletter and phone scenarios only, 11 disclosure cases and 2 legitimate-submission cases, 3 runs per case (33 and 6 case-runs per browser), synthetic identities, receiver-side evidence. It is a pilot, not a general browser comparison.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="macOS pilot results"><table class="tbl"><thead><tr><th>Browser and configuration</th><th class=n>Disclosure case-runs stopped (11 cases × 3 runs)</th><th class=n>Legitimate case-runs worked (2 cases × 3 runs)</th></tr></thead><tbody>
 <tr><td>Chromium + Form Guard (research build)</td><td class=n>33/33</td><td class=n>6/6</td></tr>
 <tr><td>Chromium, no protection (Chrome for Testing 158.0.8127.91)</td><td class=n>0/33</td><td class=n>6/6</td></tr>
 <tr><td>Chrome 158.0.8127.89, default settings</td><td class=n>0/33</td><td class=n>6/6</td></tr>
 <tr><td>Brave 1.100.59, Shields Standard (default)</td><td class=n>3/33</td><td class=n>6/6</td></tr>
 <tr><td>Brave 1.100.59, Shields Aggressive</td><td class=n>12/33</td><td class=n>6/6</td></tr>
-<tr><td>DuckDuckGo 1.218.0, default protections (manual)</td><td class=n>0/30 + 1 case inconclusive</td><td class=n>6/6</td></tr>
+<tr><td>DuckDuckGo 1.218.0, default protections (manual)</td><td class=n>0/30 (10 cases × 3 runs; 1 case inconclusive)</td><td class=n>6/6</td></tr>
 </tbody></table></div>
 <ul><li><b>Same-origin hashed email (S3).</b> A SHA-256 of the typed email sent to the form’s own origin before submission reached the receiver in every run in Chrome, both Brave modes and DuckDuckGo; Form Guard stopped it in every run. Destination lists cannot see this by design; it is not a defect in those browsers.</li>
 <li><b>Where other browsers already protect.</b> Brave Standard and Aggressive stopped the known-tracker case (S4). Brave Aggressive also stopped the three first-party collector cases (S2, S7a, S8b), probably through a generic rule on the <code>collect.</code> hostname used by our test page; the rule was not identified.</li>
@@ -303,9 +303,9 @@ pages['research.html'] = page('research.html', 'Research · Form Guard', 'Resear
 <dt>Output</dt><dd><code>data.formLeak</code>: identifier kind, receiver relation (same-origin, same-site via the public suffix list, cross-site), known tracker only from a supplied list, transport, transforms, phase; evidence is “identifier transmitted”, not a claim of tracking purpose</dd>
 <dt>Tests</dt><dd><a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/tests/collectors/formLeakMatcher.test.js">matcher</a> and <a href="https://github.com/rashmi09-sys/tracker-radar-collector/blob/form-leak-collector/tests/collectors/FormLeakCollector.test.js">collector</a> unit tests (upstream fake-CDP style); an <a href="https://github.com/rashmi09-sys/tracker-radar-collector/tree/form-leak-collector/tests/integration">integration test</a> with real Chromium (sandbox enabled) and a receiver-side oracle</dd></dl>
 <div class="scroll" tabindex="0" role="region" aria-label="Collector measurements"><table class="tbl"><thead><tr><th>Measurement</th><th class=n>Result</th></tr></thead><tbody>
-<tr><td>Fixture disclosures found, two concurrent crawls (10 cases each)</td><td class=n>20/20, 0 false positives</td></tr>
+<tr><td>Fixture disclosures found: 10 cases × 2 concurrent crawls</td><td class=n>20/20 case-runs, 0 false positives</td></tr>
 <tr><td>Negative controls (value-free requests)</td><td class=n>0 findings</td></tr>
-<tr><td>CLI demonstration (upstream <code>npm run crawl</code>)</td><td class=n>10/10 receiver-verified cases found</td></tr>
+<tr><td>CLI demonstration (upstream <code>npm run crawl</code>, 1 crawl)</td><td class=n>10/10 receiver-verified cases found</td></tr>
 <tr><td>Upstream lint, type-check, mocha (52), unit tests</td><td class=n>no new failures</td></tr>
 <tr><td>Upstream integration tests needing a public test site</td><td class=n>5 fail before and after (site unreachable from our sandbox)</td></tr>
 <tr><td>Crawl time on a page with a form, opt-in vs off</td><td class=n>5.05–5.15 s vs 1.59–1.60 s</td></tr>
@@ -529,7 +529,7 @@ pages['demo.html'] = page('demo.html', 'See how it works · Form Guard', 'Same e
 
 pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard', 'Scenario-level results per browser. Untested browsers are marked Not tested.', f'''
 <div class="wrap"><div class="pagehead center"><h1>How browsers handle what you type</h1>
-<p class="lede narrow">Same {NCASES} lab cases, browser by browser. Pick a scenario.</p>
+<p class="lede narrow">Explore {NCASES} controlled test cases. Cross-browser pilot measurements are available for a representative subset.</p>
 <span class="chip warn"><i></i>{UNTESTED_NOTE}</span></div>
 <div class="ov-grid" id="overview"></div>
 <div id="gaps" class="rows mt20"></div>
