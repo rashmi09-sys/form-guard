@@ -17,7 +17,12 @@ stop_server() {
   kill "$SRV" 2>/dev/null || true
   SRV=""
 }
-cleanup() { trap - EXIT INT TERM; stop_server; ./bench/mac/teardown.sh; }
+package_results() {
+  [ -f ~/Desktop/mac-pilot-ddg.zip ] && return 0
+  ls "$OUT"/*.jsonl >/dev/null 2>&1 || return 0
+  package_results
+}
+cleanup() { trap - EXIT INT TERM; stop_server; package_results; ./bench/mac/teardown.sh; }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
 
@@ -45,4 +50,4 @@ TXT
 read -r _
 stop_server
 python3 bench/analyse.py "$OUT" >/dev/null || true
-(cd "$(dirname "$OUT")" && zip -qr ~/Desktop/mac-pilot-ddg.zip "$(basename "$OUT")") && echo "Saved ~/Desktop/mac-pilot-ddg.zip"
+package_results

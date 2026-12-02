@@ -38,8 +38,18 @@ if [ -n "$FP" ]; then
   still=""
   in_kc "$SYS_KC" && still="$still system"
   [ -f "$USER_KC" ] && in_kc "$USER_KC" && still="$still login"
+  # mkcert also installs into Java's trust store when a JDK is present; check it by exact fingerprint
+  FPC=$(echo "$FP" | sed 's/../&:/g; s/:$//')
+  JCACERTS=""
+  if /usr/libexec/java_home >/dev/null 2>&1 && command -v keytool >/dev/null; then
+    JCACERTS="$(/usr/libexec/java_home)/lib/security/cacerts"
+    if keytool -list -v -keystore "$JCACERTS" -storepass changeit 2>/dev/null | grep -qi "SHA1: *$FPC"; then
+      JALIAS=$(keytool -list -v -keystore "$JCACERTS" -storepass changeit 2>/dev/null | awk -v fp="$FPC" 'BEGIN{IGNORECASE=1} /^Alias name:/{a=substr($0,13)} index(toupper($0), toupper(fp)){print a; exit}')
+      still="$still java"
+    fi
+  fi
   if [ -z "$still" ]; then
-    echo "Verified: test CA $FP is in neither the System nor the login keychain."
+    echo "Verified: test CA $FP is in none of: System keychain, login keychain${JCACERTS:+, Java cacerts}."
     rm -rf "$CAROOT" .tmp/certs .tmp/leaklab-ca.sha1   # delete the CA private key only after verification
     echo "Deleted the test CA private key and test certificates."
   else
@@ -48,6 +58,7 @@ if [ -n "$FP" ]; then
     echo "Remove it manually, then re-run this script:"
     [[ "$still" == *system* ]] && echo "  sudo security delete-certificate -Z $FP $SYS_KC"
     [[ "$still" == *login* ]] && echo "  security delete-certificate -Z $FP \"$USER_KC\""
+    [[ "$still" == *java* ]] && echo "  sudo keytool -delete -alias \"$JALIAS\" -keystore \"$JCACERTS\" -storepass changeit   # removes only this alias (fingerprint $FPC)"
   fi
 else
   rm -rf .tmp/certs
