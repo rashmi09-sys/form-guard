@@ -98,25 +98,52 @@ DEMO = dict(typed=typed, off=off_ev, on=on_ev)
 N_BLOCK = sum(1 for x in on_ev if x['kind'] == 'blocked'); N_LEAKDEMO = sum(1 for x in off_ev if x['kind'] == 'leak')
 
 # ---------- comparison data ----------
-others = {}
+# Every column comes from a committed results directory; nothing is typed in by hand.
+def res(c): return dict(d=c['delivered_runs'], ok=c['ok_runs'], v=c['verified_runs'], n=c['runs'])
+def col_of(tag):
+    t = tag.lower()
+    if t.startswith('duckduckgo'): return 'ddg'
+    if t.startswith('safari'): return 'safari'
+    for k in ('brave-standard', 'brave-aggressive', 'chrome-default'):
+        if t.startswith(k): return k
+    if t.startswith('cft-guard-on'): return ON
+    if t.startswith('cft-guard-off'): return OFF
+    return None
+def tag_meta(d, tag, summ):
+    mf = os.path.join(d, tag + '.meta.json'); m = json.load(open(mf)) if os.path.exists(mf) else {}
+    rows = [json.loads(l) for l in open(os.path.join(d, tag + '.jsonl'))] if os.path.exists(os.path.join(d, tag + '.jsonl')) else []
+    manual = bool(rows and rows[0].get('manual'))
+    env = open(os.path.join(d, 'environment.txt')).read() if os.path.exists(os.path.join(d, 'environment.txt')) else ''
+    return dict(version=m.get('browserCliVersion') or m.get('browser') or summ['meta'].get('browser'),
+                date=(m.get('date') or '')[:10] or os.path.basename(d)[:10], commit=m.get('commit') or (env.split('commit: ')[1].split()[0] if 'commit: ' in env else '?'),
+                mode='manual, real browser window' if manual else ('automated, headless, fresh profile' if m.get('headless', True) else 'automated, visible window, fresh profile'),
+                platform=m.get('platform', 'macOS' if 'mac' in d else ''), raw=f"{GH}/tree/main/results/{os.path.basename(d.rstrip('/'))}", files=tag)
+cols = {ON: dict(S=S[ON], meta=dict(version=BROWSER, date=DATE, commit=COMMIT, mode='automated, headless, fresh profile', platform=META['platform'], raw=RAW, files=ON)),
+        OFF: dict(S=S[OFF], meta=dict(version=BROWSER, date=DATE, commit=COMMIT, mode='automated, headless, fresh profile', platform=META['platform'], raw=RAW, files=OFF))}
 for d in dirs[1:]:
     p = os.path.join(d, 'summary.json')
-    if os.path.exists(p): others.update(json.load(open(p)))
-def res(c): return dict(d=c['delivered_runs'], ok=c['ok_runs'], v=c['verified_runs'], n=c['runs'])
-BROWSERS = [(ON, 'Chromium + Form Guard', 'research build', True),
-            (OFF, 'Chromium baseline', f"Chrome for Testing {BROWSER.split()[-1]}, no protection", False),
-            ('ddg', 'DuckDuckGo', 'macOS browser', False), ('brave-standard', 'Brave', 'Shields Standard', False),
-            ('brave-aggressive', 'Brave', 'Shields Aggressive', False), ('chrome-default', 'Chrome', 'default settings', False)]
+    if not os.path.exists(p): continue
+    for tag, summ in json.load(open(p)).items():
+        cid = col_of(tag)
+        if cid: cols[cid] = dict(S=summ, meta=tag_meta(d, tag, summ))   # Mac CfT runs replace the Linux ones: same machine as the competitors
+CONFIG = {ON: 'Form Guard research build (Chrome for Testing + CDP)', OFF: 'no protection', 'ddg': 'default protections', 'brave-standard': 'Shields Standard (default)',
+          'brave-aggressive': 'Shields Aggressive (manually enabled)', 'chrome-default': 'default settings', 'safari': 'default settings'}
+BROWSERS = [(ON, 'Chromium + Form Guard', 'research build', True), (OFF, 'Chromium baseline', 'no protection', False),
+            ('ddg', 'DuckDuckGo', 'default', False), ('brave-standard', 'Brave', 'Shields Standard (default)', False),
+            ('brave-aggressive', 'Brave', 'Shields Aggressive (opt-in)', False), ('chrome-default', 'Chrome', 'default settings', False)]
+if 'safari' in cols: BROWSERS.append(('safari', 'Safari', 'default settings', False))
+_unt = sorted({b[1] for b in BROWSERS if b[0] not in cols})
+UNTESTED_NOTE = (', '.join(_unt[:-1]) + ' and ' + _unt[-1] if len(_unt) > 1 else (_unt[0] if _unt else '')) + ' not tested yet. “Not tested” is not a failure.' if _unt else 'Every listed browser has committed measurements. Pilot columns cover fewer cases.'
 cases = []
 for c in S[OFF]['cases']:
-    k = (c['scenario'], c['id']); r = {OFF: res(c), ON: res(on_idx[k])}
-    for tag, summ in others.items():
-        for oc in summ['cases']:
-            if (oc['scenario'], oc['id']) == k: r[tag] = res(oc)
+    k = (c['scenario'], c['id']); r = {}
+    for cid, v in cols.items():
+        for oc in v['S']['cases']:
+            if (oc['scenario'], oc['id']) == k: r[cid] = res(oc)
     cases.append(dict(s=c['scenario'], id=c['id'], k=c['kind'], l=c['label'], t=c.get('transport', ''), dc=c.get('destClass', ''), r=r))
-CMP = dict(browsers=[dict(id=b[0], name=b[1], detail=b[2], guard=b[3]) for b in BROWSERS], cases=cases,
+CMP = dict(browsers=[dict(id=b[0], name=b[1], detail=b[2], guard=b[3], config=CONFIG.get(b[0], ''), meta=cols[b[0]]['meta'] if b[0] in cols else None) for b in BROWSERS], cases=cases,
            groups=[dict(k='leak', title='Attempts to send what you typed', note='Each should be stopped. “Protection confirmed” means no receiver logged the value in any run.'),
-                   dict(k='legit', title='Things the site should still be able to do', note='Each should keep working. “Broken” here is a compatibility failure of the protection.'),
+                   dict(k='legit', title='Things the site should still be able to do', note='Each should keep working. “Functionality broken” here is a compatibility failure of the protection.'),
                    dict(k='unsupported', title='Transports Form Guard does not cover', note='Never counted as protection, even where a request happened to be stopped.'),
                    dict(k='policy', title='Allowed on purpose by a stated rule', note='Delivered by design; the rule is documented and the trade-off is explained in the research.'),
                    dict(k='residual', title='Known weakness', note='A measured bypass of the user-clicked-link rule.')],
@@ -249,7 +276,7 @@ pages['research.html'] = page('research.html', 'Research · Form Guard', 'Resear
 
 <section id="compat"><h2>Functional compatibility</h2>
 <p>{LG_ON} of {NLG} legitimate runs worked. The failures:</p>
-<ul>{''.join(f"<li><code>{e(c['id'])}</code> {e(c['label'])}: <b>{c['ok_runs']}/{c['runs']}</b>. The site sends from a plain button click with no form submit event, so there’s no submission for the guard to authorise. The fix is under discussion and isn’t implemented; we didn’t weaken the rule to pass the test.</li>" for c in broken)}</ul>
+<ul>{''.join(f"<li><code>{e(c['id'])}</code> {e(c['label'])}: <b>{c['ok_runs']}/{c['runs']}</b>. The site sends from a plain button click with no form submit event, so there’s no submission for the guard to authorise. We found no signal that reliably separates the site’s request from a tracker reacting to the same click, so we didn’t weaken the rule to pass the test. <a href='{GH}/blob/main/docs/c11-button-fetch.md'>Analysis and options →</a></li>" for c in broken)}</ul>
 <p>Things that do keep working include native submits, script submits after <code>preventDefault</code>, payment iframes, multi-form pages, a third-party form service, SSO with a <code>login_hint</code>, and repeated submissions.</p></section>
 
 <section id="errors"><h2>False positives and false negatives</h2>
@@ -452,10 +479,11 @@ pages['demo.html'] = page('demo.html', 'See how it works · Form Guard', 'Same e
 pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard', 'Scenario-level results per browser. Untested browsers are marked Not tested.', f'''
 <div class="wrap"><div class="pagehead center"><h1>How browsers handle what you type</h1>
 <p class="lede narrow">Same {NCASES} lab cases, browser by browser. Pick a scenario.</p>
-<span class="chip warn"><i></i>DuckDuckGo, Brave and Chrome are not tested yet. “Not tested” is not a failure.</span></div>
+<span class="chip warn"><i></i>{UNTESTED_NOTE}</span></div>
 <div class="ov-grid" id="overview"></div>
+<div id="better" class="rows mt20"></div>
 <div class="tabs" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
-<div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / works</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
+<div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span></div>
 <div class="rows" id="scen-rows" role="tabpanel"></div>
 <div class="rows"><details class="more"><summary>Full technical matrix ({NCASES} cases)</summary><div class="in" id="matrix"></div></details>
 <p class="caption">Measured {DATE}, commit <code>{COMMIT}</code>, {RUNS} runs per case. Select a case to see conditions and receiver evidence. <a href="{GH}/blob/main/docs/mac-benchmark.md">How the other browsers will be tested →</a></p></div>
@@ -515,7 +543,7 @@ pages['proposal.html'] = page('proposal.html', 'Integration concept · Form Guar
 DOCS = [('README.md', 'Project overview', 'What was built, how to run it, headline results.'), ('docs/architecture.md', 'Architecture', 'Observer, matcher, policy rules, CDP plumbing.'),
         ('docs/threat-model.md', 'Threat model', 'Adversary, scope, assumptions and what is out of scope.'), ('docs/limitations.md', 'Limitations', 'Every known gap, with the case that shows it.'),
         ('docs/leakinspector-comparison.md', 'Prior art: LeakInspector', 'How this differs from the Leaky Forms extension.'), ('docs/mac-benchmark.md', 'macOS benchmark protocol', 'Step-by-step runs for Chrome, Brave and DuckDuckGo.'),
-        ('docs/review.md', 'Sceptical review', 'An adversarial read of the project’s own claims.'), ('READINESS.md', 'Readiness report', 'What is ready to show, what isn’t, and why.'),
+        ('docs/c11-button-fetch.md', 'Button-click signups (C11)', 'Why this failure is kept, and what could fix it.'), ('docs/review.md', 'Sceptical review', 'An adversarial read of the project’s own claims.'), ('READINESS.md', 'Readiness report', 'What is ready to show, what isn’t, and why.'),
         ('reference-tests/form-guard/tests.json', 'Reference tests', 'Shared matcher test vectors, in the style of DuckDuckGo’s privacy-reference-tests.')]
 pages['docs.html'] = page('docs.html', 'Documentation · Form Guard', 'Architecture, threat model, limitations, benchmark protocol and reviews.', f'''
 <div class="wrap"><div class="pagehead"><span class="eyebrow"><i></i>Documentation</span><h1>Documentation</h1>

@@ -44,7 +44,7 @@ body: {&quot;e&quot;:&quot;DDG.Synthetic+b5bb9e@Example.test&quot;,&quot;i&quot;
 
 <section id="compat"><h2>Functional compatibility</h2>
 <p>170 of 180 legitimate runs worked. The failures:</p>
-<ul><li><code>C11</code> site fetch() to shop.test/api/join on a user click, without a form submit event: <b>0/10</b>. The site sends from a plain button click with no form submit event, so there’s no submission for the guard to authorise. The fix is under discussion and isn’t implemented; we didn’t weaken the rule to pass the test.</li></ul>
+<ul><li><code>C11</code> site fetch() to shop.test/api/join on a user click, without a form submit event: <b>0/10</b>. The site sends from a plain button click with no form submit event, so there’s no submission for the guard to authorise. We found no signal that reliably separates the site’s request from a tracker reacting to the same click, so we didn’t weaken the rule to pass the test. <a href='https://github.com/rashmi09-sys/form-guard/blob/main/docs/c11-button-fetch.md'>Analysis and options →</a></li></ul>
 <p>Things that do keep working include native submits, script submits after <code>preventDefault</code>, payment iframes, multi-form pages, a third-party form service, SSO with a <code>login_hint</code>, and repeated submissions.</p></section>
 
 <section id="errors"><h2>False positives and false negatives</h2>

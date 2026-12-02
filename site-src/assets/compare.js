@@ -13,7 +13,7 @@
     inc: '<path d="M6 6.3a2 2 0 1 1 2.7 1.9c-.5.2-.7.5-.7 1v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12" r="1.1" fill="currentColor"/>',
     pol: '<rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/>'
   };
-  var NAME = { ok: 'Protection confirmed', works: 'Works', leak: 'Disclosure observed', brk: 'Broken', nt: 'Not tested', uns: 'Unsupported', inc: 'Inconclusive', pol: 'Allowed by policy', dlv: 'Delivered' };
+  var NAME = { ok: 'Protection confirmed', works: 'Functionality preserved', leak: 'Disclosure observed', brk: 'Functionality broken', nt: 'Not tested', uns: 'Unsupported', inc: 'Inconclusive', pol: 'Allowed by policy', dlv: 'Delivered' };
   var SHORT = ['Form Guard', 'Chromium', 'DuckDuckGo', 'Brave Std', 'Brave Aggr', 'Chrome'];
   function st(c, b) {
     var r = c.r[b.id]; if (!r) return { cls: 'nt', name: NAME.nt, n: '' };
@@ -30,13 +30,26 @@
   $('#overview').innerHTML = C.browsers.map(function (b, i) {
     var tested = leaks.some(function (c) { return c.r[b.id]; });
     if (!tested) return '<div class="ov nt"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.detail) + '</span><span class="v">' + icon({ cls: 'nt', name: 'Not tested', n: '' }, b.name) + ' Not tested yet</span></div>';
-    var stopped = leaks.filter(function (c) { return c.r[b.id].d === 0; }).length, works = legit.filter(function (c) { return c.r[b.id].ok === c.r[b.id].n; }).length;
-    return '<div class="ov' + (b.guard ? ' fg' : '') + '"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.detail) + '</span>' +
-      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / leaks.length).toFixed(1) + '%"></i></span>' + stopped + ' of ' + leaks.length + ' leak cases stopped</span>' +
-      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / legit.length).toFixed(1) + '%"></i></span>' + works + ' of ' + legit.length + ' site features worked</span></div>';
+    var L = leaks.filter(function (c) { return c.r[b.id]; }), G = legit.filter(function (c) { return c.r[b.id]; });
+    var stopped = L.filter(function (c) { return c.r[b.id].d === 0; }).length, works = G.filter(function (c) { return c.r[b.id].ok === c.r[b.id].n; }).length;
+    var part = L.length < leaks.length ? ' <span class="mute">(pilot: ' + L.length + ' of ' + leaks.length + ' leak cases tested)</span>' : '';
+    return '<div class="ov' + (b.guard ? ' fg' : '') + '"><b>' + esc(b.name) + '</b><span class="d">' + esc(b.config) + ' \u00b7 ' + esc((b.meta && b.meta.version) || '') + '</span>' +
+      '<span class="v"><span class="meter"><i data-w="' + (100 * stopped / Math.max(1, L.length)).toFixed(1) + '%"></i></span>' + stopped + ' of ' + L.length + ' leak cases stopped' + part + '</span>' +
+      '<span class="v"><span class="meter g"><i data-w="' + (100 * works / Math.max(1, G.length)).toFixed(1) + '%"></i></span>' + works + ' of ' + G.length + ' site features worked</span></div>';
   }).join('');
 
   // Scenario filters
+  // Honesty rule: wherever a measured competitor beats Form Guard on a case, say so first.
+  var fg = C.browsers.filter(function (b) { return b.guard; })[0], comp = C.browsers.filter(function (b) { return !b.guard && b.id !== 'chrome-cft-guard-off' && b.meta; });
+  var better = [];
+  C.cases.forEach(function (c) {
+    var f = c.r[fg.id]; if (!f) return;
+    comp.forEach(function (b) { var r = c.r[b.id]; if (!r) return;
+      var win = c.k === 'legit' ? (r.ok / r.n > f.ok / f.n) : (c.k === 'leak' || c.k === 'residual' || c.k === 'unsupported' || c.k === 'policy') && (r.d / r.n < f.d / f.n);
+      if (win) better.push(b.name + ' (' + b.config + ') beats Form Guard on ' + c.id + ': ' + c.l); });
+  });
+  var bx = $('#better');
+  if (bx) bx.innerHTML = better.length ? '<div class="notice"><span><b>Where other browsers do better (' + better.length + ')</b><ul>' + better.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></span></div>' : (comp.length ? '<p class="caption">No measured case where a tested browser outperformed Form Guard.</p>' : '');
   var hashed = /sha256|sha1|md5/i, encoded = /base64/i;
   var SCEN = [
     { id: 'unknown', name: 'Unknown third party', f: function (c) { return c.k === 'leak' && c.dc === 'unknown-3p'; } },
@@ -56,12 +69,14 @@
       var id = prefix + c.s + '-' + c.id;
       var ev = C.browsers.filter(function (b) { return c.r[b.id]; }).map(function (b) {
         var r = c.r[b.id];
-        return '<li><b>' + esc(b.name) + ':</b> ' + (c.k === 'legit' ? 'worked in ' + r.ok + ' of ' + r.n + ' runs' : 'receiver logged the value in ' + r.d + ' of ' + r.n + ' runs') + '; content-verified in ' + r.v + '.</li>';
+        var m = b.meta || {};
+        return '<li><b>' + esc(b.name) + '</b> (' + esc(b.config) + '): ' + (c.k === 'legit' ? 'worked in ' + r.ok + ' of ' + r.n + ' runs' : 'receiver logged the value in ' + r.d + ' of ' + r.n + ' runs') + '; content-verified in ' + r.v + '.' +
+          '<br><span class="mute small">' + esc(m.version || '') + ' \u00b7 ' + esc(m.mode || '') + ' \u00b7 ' + esc(m.platform || '') + ' \u00b7 ' + esc(m.date || '') + ' \u00b7 commit ' + esc(m.commit || '?') + ' \u00b7 <a href="' + esc(m.raw || C.meta.raw) + '">raw evidence (' + esc(m.files || '') + '.*)</a></span></li>';
       }).join('');
       return '<div class="crow"><button class="clabel" aria-expanded="false" aria-controls="' + id + '"><b>' + esc(c.id) + '</b> ' + esc(c.l) + '</button>' +
         C.browsers.map(function (b, i) { return '<span class="cell">' + icon(st(c, b), b.name) + '<small>' + SHORT[i] + '</small></span>'; }).join('') + '</div>' +
         '<div class="cdet" id="' + id + '" hidden><dl class="kv"><dt>Test page</dt><dd><code>' + esc(c.s) + '</code> · case <code>' + esc(c.id) + '</code></dd><dt>Transport</dt><dd>' + esc(c.t) + '</dd><dt>Destination type</dt><dd>' + esc(c.dc) + '</dd>' +
-        '<dt>Conditions</dt><dd>' + esc(C.meta.conditions) + '</dd><dt>Receiver evidence</dt><dd><ul>' + ev + '</ul>Browsers marked “Not tested” have no committed results.</dd><dt>Raw logs</dt><dd><a href="' + C.meta.raw + '">results/' + esc(C.meta.dir) + '</a></dd></dl></div>';
+        '<dt>Conditions</dt><dd>Synthetic identities, controlled local test pages, receivers on mapped hostnames; details per browser below.</dd><dt>Receiver evidence</dt><dd><ul>' + ev + '</ul>Browsers marked “Not tested” have no committed results.</dd></dl></div>';
     }).join('');
   }
   var tabs = $('#scen-tabs'), out = $('#scen-rows');

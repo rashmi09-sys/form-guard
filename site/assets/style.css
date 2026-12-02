@@ -52,13 +52,13 @@ pre code{background:none;padding:0;color:inherit}
 .link{font-weight:600;text-decoration:none}.link:hover{text-decoration:underline}
 
 /* sections */
-section{padding:80px 0}
-.hero{padding:56px 0 24px;text-align:center}
+section{padding:64px 0}
+.hero{padding:40px 0 8px;text-align:center}
 .hero h1{margin:18px auto 14px;max-width:900px}
 .hero .lede{max-width:560px;margin:0 auto}
 .band{background:var(--mint);border-radius:var(--r-lg);margin:0 16px}
 .band.paper{background:var(--paper)}
-.sec-head{text-align:center;max-width:640px;margin:0 auto 40px}
+.sec-head{text-align:center;max-width:640px;margin:0 auto 32px}
 .caption{font-size:13px;color:var(--mute);text-align:center;margin-top:10px}
 
 /* hero art */
@@ -170,3 +170,4 @@ section.tight{padding:40px 0}
 code{overflow-wrap:anywhere}
 @media(max-width:600px){.hero-stage{overflow:hidden;margin-left:-24px;margin-right:-24px}.hero-stage svg{width:118%;margin-left:-9%}.pause-btn{right:30px}}
 @media(max-width:480px){.chip{font-size:12.5px;padding:5px 10px}.hero .chip{font-size:12px;white-space:nowrap}h1{font-size:40px}}
+@media(max-width:600px){section{padding:44px 0}.sec-head{margin-bottom:22px}}
