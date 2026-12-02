@@ -10,6 +10,7 @@ export CAROOT="$PWD/.tmp/leaklab-ca"
 HOSTS=$(cat bench/mac/hosts.txt)
 command -v mkcert >/dev/null || { echo "Install mkcert first:  brew install mkcert"; exit 1; }
 if grep -q "# >>> leak-lab" /etc/hosts; then echo "/etc/hosts already has a leak-lab block; run bench/mac/teardown.sh first"; exit 1; fi
+if [ -e /etc/hosts.leaklab-backup ]; then echo "/etc/hosts.leaklab-backup already exists (from an earlier run?). Not overwriting it. Run bench/mac/teardown.sh, or inspect it first: diff /etc/hosts.leaklab-backup /etc/hosts"; exit 1; fi
 sudo cp -p /etc/hosts /etc/hosts.leaklab-backup
 echo "Backed up /etc/hosts to /etc/hosts.leaklab-backup"
 mkdir -p "$CAROOT"
