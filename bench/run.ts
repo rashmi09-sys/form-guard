@@ -26,6 +26,7 @@ const { values: a } = parseArgs({ options: {
   headful: { type: 'boolean', default: false },
   'keep-profile': { type: 'boolean', default: false },
   append: { type: 'boolean', default: false },
+  'run-offset': { type: 'string', default: '0' },   // number the runs from here (re-runs appended to an existing file)
   'lab-port': { type: 'string', default: '8443' },
   'profile-template': { type: 'string', default: '' },
   'no-map-hosts': { type: 'boolean', default: false },
@@ -47,7 +48,7 @@ const server = await startServer({ port: LAB, wsPort: WSP });
 let browserVersion = '';
 const scenarioIds = a.scenarios!.split(',');
 for (const sid of scenarioIds) {
-  for (let i = 0; i < Number(a.runs); i++) {
+  for (let i = Number(a['run-offset']); i < Number(a['run-offset']) + Number(a.runs); i++) {
     const run = createRun(sid);
     let profileDir: string | undefined;
     if (a['profile-template']) { profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-profile-')); fs.cpSync(path.resolve(a['profile-template']), profileDir, { recursive: true }); for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', 'DevToolsActivePort']) fs.rmSync(path.join(profileDir, f), { force: true }); }

@@ -8,15 +8,17 @@ for d in sys.argv[1:]:
         col = f"{tag} ({v['meta']['browser']})"; cols.append(col)
         for c in v['cases']:
             k = (c['scenario'], c['id']); cases.setdefault(k, {'kind': c['kind'], 'label': c['label']})
-            n = c['runs']; x = c['ok_runs'] if c['kind'] == 'legit' else c['delivered_runs']
-            cases[k][col] = f"{x}/{n}"
+            n = c['runs']; x = c['ok_runs'] if c['kind'] == 'legit' else c['delivered_runs']; inc = c.get('inconclusive_runs', 0)
+            cases[k][col] = f"{x}/{n}" + (f" (+{inc} inconclusive)" if inc else '')
+            cases[k][col + '#'] = (x, n)
 L = ['| Scenario | Case | Kind | What | ' + ' | '.join(cols) + ' |', '| --- | --- | --- | --- | ' + ' | '.join('---' for _ in cols) + ' |']
 for (sc, cid), v in cases.items():
     L.append(f"| {sc} | {cid} | {v['kind']} | {v['label']} | " + ' | '.join(v.get(c, '—') for c in cols) + ' |')
-md = '# Cross-browser comparison\n\nCells: leak/unsupported/policy/residual = runs where the identifier reached the receiver; legit = runs delivered as expected.\n\n' + '\n'.join(L) + '\n'
+md = '# Cross-browser comparison\n\nCells: leak/unsupported/policy/residual = runs where the identifier reached the receiver; legit = runs delivered as expected. Denominators count valid runs only; inconclusive runs (harness errors or listed in exclusions.json) are shown separately.\n\n' + '\n'.join(L) + '\n'
 # Blocklist canary: S4 sends to connect.facebook.net (a known tracker). A browser whose
 # tracker blocklist is active should stop it; if a 'brave' or 'duckduckgo' column shows
 # S4 delivered in every run, its lists were probably not loaded: treat that run as invalid.
-warn = [c for c in cols if any(k in c for k in ('brave', 'duckduckgo')) and cases.get(('newsletter', 'S4'), {}).get(c, '').split('/')[0] == cases.get(('newsletter', 'S4'), {}).get(c, '/').split('/')[-1]]
+s4 = cases.get(('newsletter', 'S4'), {})
+warn = [c for c in cols if any(k in c for k in ('brave', 'duckduckgo')) and (c + '#') in s4 and s4[c + '#'][1] > 0 and s4[c + '#'][0] == s4[c + '#'][1]]
 if warn: md += '\n**Canary warning:** S4 (known tracker hostname) reached the receiver in every run for: ' + ', '.join(warn) + '. Check that the browser\'s blocklists were active before using these columns.\n'
 open(os.path.join(sys.argv[1], 'comparison.md'), 'w').write(md); print(md)

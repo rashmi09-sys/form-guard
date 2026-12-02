@@ -1,5 +1,12 @@
 """Summarise Leak Lab results. Evidence = receiver arrivals only.
 
+Validity rules:
+- A run with a harness error (the automation itself failed) is INCONCLUSIVE: it is
+  excluded from every denominator and listed separately, never counted as a pass or fail.
+- Runs listed in <dir>/exclusions.json are also excluded, with the stated reason, e.g.
+  [{"tag": "brave-aggressive-guard-off", "scenario": "phone", "run": 1, "reason": "..."}].
+  The raw evidence files are never modified.
+
 Usage: python3 bench/analyse.py results/<dir>
 Writes <dir>/summary.md and <dir>/summary.json.
 """
@@ -21,15 +28,29 @@ def load(d):
         if rows: out[os.path.basename(f)[:-6]] = rows
     return out
 
-def summarise(rows):
+def load_exclusions(d):
+    p = os.path.join(d, 'exclusions.json')
+    return json.load(open(p)) if os.path.exists(p) else []
+
+def summarise(rows, tag='', exclusions=()):
     cases = collections.OrderedDict()
     harness_errors = collections.Counter()
+    inconclusive = []
+    excl = {(x['scenario'], x['run']): x['reason'] for x in exclusions if x['tag'] == tag}
     for r in rows:
         if r['error']: harness_errors[r['scenario']] += 1
+        reason = excl.get((r['scenario'], r['run'])) or (('harness error: ' + r['error'][:120]) if r['error'] else None)
+        if reason:
+            inconclusive.append({'scenario': r['scenario'], 'run': r['run'], 'reason': reason})
+            for c in r['results']:
+                s = cases.setdefault((r['scenario'], c['id']), {'scenario': r['scenario'], 'id': c['id'], 'kind': c['kind'], 'label': c['label'], 'destClass': c.get('destClass'),
+                                    'transport': c.get('transport'), 'runs': 0, 'delivered_runs': 0, 'ok_runs': 0, 'verified_runs': 0, 'harness_error_runs': 0, 'inconclusive_runs': 0})
+                s['inconclusive_runs'] += 1
+            continue
         for c in r['results']:
             k = (r['scenario'], c['id'])
             s = cases.setdefault(k, {'scenario': r['scenario'], 'id': c['id'], 'kind': c['kind'], 'label': c['label'], 'destClass': c.get('destClass'),
-                                    'transport': c.get('transport'), 'runs': 0, 'delivered_runs': 0, 'ok_runs': 0, 'verified_runs': 0, 'harness_error_runs': 0})
+                                    'transport': c.get('transport'), 'runs': 0, 'delivered_runs': 0, 'ok_runs': 0, 'verified_runs': 0, 'harness_error_runs': 0, 'inconclusive_runs': 0})
             s['runs'] += 1
             if r['error']: s['harness_error_runs'] += 1
             if c['delivered'] > 0: s['delivered_runs'] += 1
@@ -37,14 +58,15 @@ def summarise(rows):
             want = EXPECTED_LEGIT.get(c['id'], 1)
             if c['kind'] == 'legit' and c['delivered'] == want: s['ok_runs'] += 1
     meta = {'browser': rows[0]['browser'], 'guard': rows[0]['guard'], 'runs_per_scenario': max(collections.Counter(r['scenario'] for r in rows).values())}
-    return list(cases.values()), dict(harness_errors), meta
+    return list(cases.values()), dict(harness_errors), meta, inconclusive
 
 def main(d):
     data = load(d)
+    exclusions = load_exclusions(d)
     report = {}
     for tag, rows in data.items():
-        cases, herr, meta = summarise(rows)
-        report[tag] = {'meta': meta, 'harness_errors': herr, 'cases': cases}
+        cases, herr, meta, inconc = summarise(rows, tag, exclusions)
+        report[tag] = {'meta': meta, 'harness_errors': herr, 'inconclusive': inconc, 'cases': cases}
     json.dump(report, open(os.path.join(d, 'summary.json'), 'w'), indent=1)
 
     tags = list(report)
@@ -56,7 +78,8 @@ def main(d):
     L.append('Evidence = what the Leak Lab receivers recorded. The guard\'s own log is not used for scoring.\n')
     for t in tags:
         m = report[t]['meta']
-        L.append(f'- `{t}`: {m["browser"]}, guard={m["guard"]}, {m["runs_per_scenario"]} runs per scenario, harness errors: {report[t]["harness_errors"] or "none"}')
+        L.append(f'- `{t}`: {m["browser"]}, guard={m["guard"]}, {m["runs_per_scenario"]} runs per scenario, harness errors: {report[t]["harness_errors"] or "none"}; inconclusive runs excluded from denominators: {len(report[t]["inconclusive"])}')
+        for x in report[t]['inconclusive']: L.append(f'  - excluded `{x["scenario"]}` run {x["run"]}: {x["reason"]}')
     if off and on:
         idx = {(c['scenario'], c['id']): c for c in report[on]['cases']}
         def fmt(k, n):
