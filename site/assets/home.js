@@ -1,4 +1,4 @@
-// Home page: pause control for the illustration, reveal-on-scroll, bar charts. No network, no storage.
+// Home page: pause control for the illustration, bar charts. No network, no storage.
 (function () {
   var stage = document.querySelector('.hero-stage'), pb = document.querySelector('.pause-btn');
   if (stage && pb) pb.addEventListener('click', function () {
