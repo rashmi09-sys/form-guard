@@ -1,0 +1,19 @@
+{
+  "label": "brave-aggressive",
+  "guard": false,
+  "browser": "Chrome/158.0.8127.92",
+  "browserCliVersion": "Brave Browser 158.1.100.59",
+  "executable": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+  "runs": 1,
+  "scenarios": [
+    "phone"
+  ],
+  "node": "v22.18.0",
+  "commit": "056427d",
+  "profileTemplate": ".profiles/brave-aggressive",
+  "headless": false,
+  "mapHosts": true,
+  "platform": "darwin 25.5.0 arm64",
+  "cpu": "Apple M1",
+  "date": "2026-12-02T07:58:40.373Z"
+}

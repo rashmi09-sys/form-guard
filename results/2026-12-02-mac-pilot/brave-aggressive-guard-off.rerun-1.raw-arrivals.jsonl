@@ -1,0 +1,2 @@
+{"scenario":"phone","run":3,"caseId":"S8a","host":"unknown-analytics.test","method":"GET","path":"/r/968a0d082fb2a649","t":1796198315500,"bytes":0,"contentVerified":true,"transport":"http","url":"/r/968a0d082fb2a649?ph=0b764ff05f25759b8ab040872abaf0084f465951b34f02ce98dc028f847c1cfd&i=0","body":""}
+{"scenario":"phone","run":3,"caseId":"C1p","host":"shop.test","method":"POST","path":"/callback","t":1796198317114,"bytes":24,"contentVerified":true,"transport":"http","url":"/callback?t=afe920f42541dfaf","body":"phone=%28202%29+555-0198"}

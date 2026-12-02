@@ -5,7 +5,7 @@ Evidence = what the Leak Lab receivers recorded. The guard's own log is not used
 
 **Headline.** In-scope leak case-runs reaching a receiver: without guard 33/33; with Form Guard 0/33. Legitimate case-runs delivered as expected: without guard 6/6; with Form Guard 6/6. Intervals are Wilson 95% per case; runs are not independent across cases within one browser session.
 
-- `brave-aggressive-guard-off`: Chrome/158.0.8127.92, guard=False, 3 runs per scenario, harness errors: {'phone': 1}; inconclusive runs excluded from denominators: 1
+- `brave-aggressive-guard-off`: Chrome/158.0.8127.92, guard=False, 4 runs per scenario, harness errors: {'phone': 1}; inconclusive runs excluded from denominators: 1
   - excluded `phone` run 2: operator interference: the experimenter accidentally typed into the phone field while automation was typing (reported by the experimenter; harness logged 'typing failed: #phone'). Not a browser or automation defect.
 - `brave-standard-guard-off`: Chrome/158.0.8127.92, guard=False, 3 runs per scenario, harness errors: none; inconclusive runs excluded from denominators: 0
 - `cft-guard-off`: Chrome/158.0.8127.91, guard=False, 3 runs per scenario, harness errors: none; inconclusive runs excluded from denominators: 0

@@ -3,7 +3,7 @@
   "meta": {
    "browser": "Chrome/158.0.8127.92",
    "guard": false,
-   "runs_per_scenario": 3
+   "runs_per_scenario": 4
   },
   "harness_errors": {
    "phone": 1
@@ -163,10 +163,10 @@
     "label": "sha256(E.164) \u2192 unknown third party",
     "destClass": "unknown-3p",
     "transport": "img",
-    "runs": 2,
-    "delivered_runs": 2,
+    "runs": 3,
+    "delivered_runs": 3,
     "ok_runs": 0,
-    "verified_runs": 2,
+    "verified_runs": 3,
     "harness_error_runs": 0,
     "inconclusive_runs": 1
    },
@@ -177,7 +177,7 @@
     "label": "digits with country code \u2192 first-party collector",
     "destClass": "first-party-subdomain",
     "transport": "beacon",
-    "runs": 2,
+    "runs": 3,
     "delivered_runs": 0,
     "ok_runs": 0,
     "verified_runs": 0,
@@ -191,10 +191,10 @@
     "label": "native form POST to shop.test/callback",
     "destClass": "form-action",
     "transport": "form/navigation",
-    "runs": 2,
-    "delivered_runs": 2,
-    "ok_runs": 2,
-    "verified_runs": 2,
+    "runs": 3,
+    "delivered_runs": 3,
+    "ok_runs": 3,
+    "verified_runs": 3,
     "harness_error_runs": 0,
     "inconclusive_runs": 1
    }

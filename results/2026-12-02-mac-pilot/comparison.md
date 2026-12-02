@@ -14,6 +14,6 @@ Cells: leak/unsupported/policy/residual = runs where the identifier reached the 
 | newsletter | S7a | leak | on submit: sendBeacon sha256 → first-party collector (submit ≠ blanket consent) | 0/3 | 3/3 | 3/3 | 0/3 | 3/3 |
 | newsletter | S7b | leak | on submit: keepalive fetch plaintext → unknown third party | 3/3 | 3/3 | 3/3 | 0/3 | 3/3 |
 | newsletter | C1 | legit | native form POST to shop.test/subscribe | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
-| phone | S8a | leak | sha256(E.164) → unknown third party | 2/2 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 |
-| phone | S8b | leak | digits with country code → first-party collector | 0/2 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 |
-| phone | C1p | legit | native form POST to shop.test/callback | 2/2 (+1 inconclusive) | 3/3 | 3/3 | 3/3 | 3/3 |
+| phone | S8a | leak | sha256(E.164) → unknown third party | 3/3 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 |
+| phone | S8b | leak | digits with country code → first-party collector | 0/3 (+1 inconclusive) | 3/3 | 3/3 | 0/3 | 3/3 |
+| phone | C1p | legit | native form POST to shop.test/callback | 3/3 (+1 inconclusive) | 3/3 | 3/3 | 3/3 | 3/3 |
