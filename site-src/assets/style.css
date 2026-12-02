@@ -143,6 +143,7 @@ details.more>.in{padding:0 18px 18px;font-size:15px;color:var(--ink2)}
 .tbl th{font-weight:600;color:var(--ink2);background:#FBF8F4;font-size:14px}
 .tbl td.n,.tbl th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .scroll{overflow-x:auto;border-radius:var(--r);margin-bottom:18px}
+.toc.scroll{margin-bottom:0}.arch.scroll{margin-bottom:12px}
 ul.clean{list-style:none;padding:0;margin:0}
 ul.clean li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 ul.clean li:first-child{border-top:0}
@@ -178,3 +179,60 @@ code{overflow-wrap:anywhere}
 .rm dl{display:grid;grid-template-columns:84px 1fr;gap:4px 10px;margin:0;font-size:14px;line-height:1.45}
 .rm dt{color:var(--mute)}.rm dd{margin:0}
 @media(max-width:700px){.rm-grid{grid-template-columns:1fr}.rm dl{grid-template-columns:1fr}.rm dd{margin-bottom:6px}}
+/* ===== Mobile refinement (≤600px). Intentional small-screen layouts; desktop rules above are untouched. ===== */
+.swipe-hint{display:none}
+@media(max-width:600px){
+body{font-size:16px}
+.lede{font-size:17px;line-height:1.5}
+h2{font-size:30px}
+section{padding:40px 0}
+.hero{padding-top:24px}
+.hero h1{font-size:clamp(30px,9.2vw,40px);line-height:1.06;margin:16px auto 12px}
+.hero h1{text-wrap:balance}
+.hero .lede{max-width:320px}
+.actions{gap:8px;margin-top:20px}
+.hero .actions .btn{flex:1 1 0;min-width:0;max-width:190px;padding:0 12px;font-size:15px;gap:7px}
+.hero-stage{overflow:visible;margin:26px 0 0}
+.hero-stage svg{width:100%;margin:0}
+.scenes{gap:10px;max-width:none}
+.scene{display:grid;grid-template-columns:104px 1fr;grid-template-rows:auto auto auto;column-gap:14px;align-items:center;text-align:left;background:var(--paper);border-radius:18px;padding:10px 14px 10px 10px}
+.scene .art{grid-row:1/span 3;margin:0;padding:4px;aspect-ratio:1;border-radius:13px;background:var(--bg)}
+.scene .n{width:22px;height:22px;font-size:12px;margin:0;align-self:end}
+.scene h3{font-size:17px;margin:2px 0 0}
+.scene p{font-size:14.5px;align-self:start}
+.band .sec-head{margin-bottom:18px}
+.metric h3{font-size:17px}
+.toc{flex-wrap:nowrap;overflow-x:auto;margin:16px -24px 0;padding:0 24px 6px;scrollbar-width:none}
+.toc li{flex:none}
+.tbl{font-size:14.5px}
+.scroll .tbl thead{display:none}
+.scroll .tbl,.scroll .tbl tbody,.scroll .tbl tr,.scroll .tbl td{display:block;width:100%}
+.scroll .tbl tr{padding:12px 16px;border-bottom:1px solid var(--line)}
+.scroll .tbl tr:last-child{border-bottom:0}
+.scroll .tbl td{border:0;padding:2px 0;text-align:left!important;white-space:normal!important}
+.scroll .tbl td:first-child{font-weight:600;color:var(--ink);margin-bottom:4px}
+.scroll .tbl td[data-label]:not(:first-child){display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+.scroll .tbl td[data-label]:not(:first-child)::before{content:attr(data-label);color:var(--mute);font-size:13px;font-weight:400;text-align:left}
+.doclist{gap:10px}
+.doclist a{padding:15px 18px}
+.doclist a b{font-size:16.5px}
+.doclist a span{font-size:14.5px}
+.rm{padding:16px}
+.arch{padding:12px}
+.arch svg{min-width:620px}
+.swipe-hint{display:block;font-size:13px;color:var(--mute);text-align:center;margin:-8px 0 14px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:13px;text-align:left;justify-content:stretch}
+.legend>span:last-child{grid-column:1/-1}
+footer .wrap{font-size:13.5px}
+}
+@media(max-width:350px){.hero .actions{flex-direction:column;align-items:center}.hero .actions .btn{flex:none;width:100%;max-width:260px}.scene{grid-template-columns:84px 1fr}}
+@media(max-width:600px){.hero .actions .btn{font-size:14.5px;padding:0 10px;gap:6px;white-space:nowrap}.hero .actions .btn svg{width:14px;height:14px}}
+@media(max-width:350px){.hero h1{font-size:25px}.hero .chip{font-size:11px;padding:4px 9px;gap:6px}}
+@media(max-width:600px){.result-line{grid-template-columns:1fr;gap:4px}.result-line p{font-size:15px}}
+@media(max-width:350px){.hero .chip{white-space:normal;text-align:left;line-height:1.35}}
+@media(min-width:601px) and (max-width:820px){
+.scenes{max-width:560px;gap:12px}
+.scene{display:grid;grid-template-columns:140px 1fr;column-gap:18px;align-items:center;text-align:left;background:var(--paper);border-radius:20px;padding:12px 18px 12px 12px}
+.scene .art{grid-row:1/span 3;margin:0;padding:6px;aspect-ratio:1;border-radius:14px;background:var(--bg)}
+.scene .n{margin:0;align-self:end}.scene h3{margin:2px 0 0}.scene p{align-self:start}
+}

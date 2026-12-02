@@ -69,9 +69,19 @@
       var others = comp.filter(function (b) { var r = c.r[b.id]; return r && r.s !== 'inconclusive'; });
       return others.length >= 2 && others.every(function (b) { var r = c.r[b.id]; return r.d === r.n; });
     });
-    gx.innerHTML = gaps.length ? '<div class="notice gap"><span><b>Measured gaps in this pilot (' + gaps.length + ')</b> — cases Form Guard stopped in every run while every other tested browser delivered the value in every valid run:<ul>' +
-      gaps.map(function (c) { var nm = comp.filter(function (b) { return c.r[b.id] && c.r[b.id].s !== 'inconclusive'; }).map(function (b) { return b.name + (b.id.indexOf('brave') === 0 ? ' ' + b.detail.split(' ')[1] : ''); }); return '<li><b>' + esc(c.id) + '</b> ' + esc(c.l) + ' <span class="mute">(' + esc(nm.join(', ')) + ')</span></li>'; }).join('') +
-      '</ul>Controlled local tests with synthetic identities; not a claim about overall browser protection.</span></div>' : '';
+    var items = gaps.map(function (c) { var nm = comp.filter(function (b) { return c.r[b.id] && c.r[b.id].s !== 'inconclusive'; }).map(function (b) { return b.name + (b.id.indexOf('brave') === 0 ? ' ' + b.detail.split(' ')[1] : ''); }); return '<li><b>' + esc(c.id) + '</b> ' + esc(c.l) + ' <span class="mute">(' + esc(nm.join(', ')) + ')</span></li>'; }).join('');
+    var tail = 'Controlled local tests with synthetic identities; not a claim about overall browser protection.';
+    var mq = window.matchMedia ? matchMedia('(max-width:760px)') : null;
+    var drawGaps = function () {
+      if (!gaps.length) { gx.innerHTML = ''; return; }
+      var title = '<b>Measured gaps in this pilot (' + gaps.length + ')</b>';
+      // Desktop keeps the original inline notice; small screens get a collapsible summary.
+      gx.innerHTML = (mq && mq.matches)
+        ? '<div class="notice gap"><details class="gapd"><summary>' + title + '</summary><span>Cases Form Guard stopped in every run while every other tested browser delivered the value in every valid run:</span><ul>' + items + '</ul><span>' + tail + '</span></details></div>'
+        : '<div class="notice gap"><span>' + title + ' — cases Form Guard stopped in every run while every other tested browser delivered the value in every valid run:<ul>' + items + '</ul>' + tail + '</span></div>';
+    };
+    drawGaps();
+    if (mq && mq.addEventListener) mq.addEventListener('change', drawGaps);
   }
   var hashed = /sha256|sha1|md5/i, encoded = /base64/i;
   var SCEN = [
@@ -97,7 +107,7 @@
           '<br><span class="mute small">' + esc(m.version || '') + ' \u00b7 ' + esc(m.mode || '') + ' \u00b7 ' + esc(m.platform || '') + ' \u00b7 ' + esc(m.date || '') + ' \u00b7 commit ' + esc(m.commit || '?') + ' \u00b7 <a href="' + esc(m.raw || C.meta.raw) + '">raw evidence (' + esc(m.files || '') + '.*)</a></span></li>';
       }).join('');
       return '<div class="crow"><button class="clabel" aria-expanded="false" aria-controls="' + id + '"><b>' + esc(c.id) + '</b> ' + esc(c.l) + '</button>' +
-        C.browsers.map(function (b, i) { return '<span class="cell">' + icon(st(c, b), b.name) + '<small>' + SHORT[i] + '</small></span>'; }).join('') + '</div>' +
+        C.browsers.map(function (b, i) { var s = st(c, b); return '<span class="cell b' + i + '">' + icon(s, b.name) + '<small>' + SHORT[i] + '</small><em class="stt">' + esc(s.name + (s.n ? ' · ' + s.n : '')) + '</em></span>'; }).join('') + '</div>' +
         '<div class="cdet" id="' + id + '" hidden><dl class="kv"><dt>Test page</dt><dd><code>' + esc(c.s) + '</code> · case <code>' + esc(c.id) + '</code></dd><dt>Transport</dt><dd>' + esc(c.t) + '</dd><dt>Destination type</dt><dd>' + esc(c.dc) + '</dd>' +
         '<dt>Conditions</dt><dd>Synthetic identities, controlled local test pages, receivers on mapped hostnames; details per browser below.</dd><dt>Receiver evidence</dt><dd><ul>' + ev + '</ul>Browsers marked “Not tested” have no committed results.</dd></dl></div>';
     }).join('');
@@ -125,4 +135,16 @@
     var b = e.target.closest('.clabel'); if (!b) return;
     var o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(o)); document.getElementById(b.getAttribute('aria-controls')).hidden = !o;
   });
+
+  // Mobile: compare Form Guard with one browser at a time (all columns stay available).
+  var bs = $('#bsel');
+  if (bs) {
+    var opts = [{ i: '', n: 'All browsers' }].concat(C.browsers.map(function (b, i) { return { i: String(i), n: SHORT[i], g: b.guard }; }).filter(function (o) { return !o.g; }));
+    bs.innerHTML = '<span class="lbl">Compare Form Guard with</span>' + opts.map(function (o) { return '<button type="button" data-i="' + o.i + '" aria-pressed="' + (o.i === '' ? 'true' : 'false') + '">' + esc(o.n) + '</button>'; }).join('');
+    bs.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      bs.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === t ? 'true' : 'false'); });
+      document.querySelectorAll('#scen-rows, #matrix').forEach(function (el) { if (t.dataset.i) el.setAttribute('data-sel', t.dataset.i); else el.removeAttribute('data-sel'); });
+    });
+  }
 })();

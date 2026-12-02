@@ -73,3 +73,7 @@ code.blk{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 1
 }
 @media(max-width:420px){.rcvs{grid-template-columns:repeat(2,1fr)}.rc{display:flex;align-items:center;gap:8px;text-align:left;padding:10px}.rc svg{margin:0;width:26px;height:26px;flex:none}.rc .cnt{position:static;margin-left:auto;flex:none}.ev-cols dl{grid-template-columns:1fr}}
 @media(max-width:860px){.replay-bar{position:sticky;top:64px;z-index:6;background:color-mix(in srgb,var(--bg) 96%,transparent);margin:12px -24px 12px;padding:10px 24px;gap:8px}.replay-bar .btn{min-height:44px;padding:0 18px}.demo-head{padding-top:28px}.demo-head h1{font-size:36px}.explain{margin-top:20px}.sum{min-height:0}}
+/* mobile: panes never wider than the screen; long values truncate inside the field */
+.duo-demo>*{min-width:0}
+@media(max-width:600px){.fld{font-size:13.5px}.fld>*{overflow:hidden;text-overflow:ellipsis}.explain div{padding:16px 18px}.explain p{font-size:14.5px}}
+@media(max-width:360px){.rcvs{grid-template-columns:1fr}.rc{min-width:0}.rc>*{min-width:0}}

@@ -35,3 +35,35 @@
 }
 @media(max-width:760px){.tabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin:28px -24px 14px;padding:0 24px 6px;scrollbar-width:none}.tabs button{flex:none}}
 .si.lx{outline:1.5px dashed #8B847B;outline-offset:2px}
+/* mobile: single-browser comparison, compact overview, collapsible gaps */
+.stt{display:none}
+.bsel{display:none}
+.gapd summary{cursor:pointer}
+.gapd ul{margin:6px 0}
+@media(max-width:760px){
+.bsel{display:flex;gap:6px;overflow-x:auto;margin:0 -24px 12px;border-radius:0;padding:2px 24px 6px;scrollbar-width:none;align-items:center}
+.bsel .lbl{flex:none;font-size:13px;color:var(--mute);margin-right:2px}
+.bsel button{flex:none;font:500 14px var(--font);border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:99px;min-height:40px;padding:0 13px;cursor:pointer}
+.bsel button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+[data-sel] .cell{display:none}
+[data-sel] .cell.b0,[data-sel="1"] .cell.b1,[data-sel="2"] .cell.b2,[data-sel="3"] .cell.b3,[data-sel="4"] .cell.b4,[data-sel="5"] .cell.b5{display:grid}
+[data-sel] .crow{grid-template-columns:1fr 1fr;gap:8px}
+[data-sel] .cell{grid-template-columns:auto 1fr;justify-items:start;align-items:center;column-gap:8px;background:var(--paper);border-radius:12px;padding:10px}
+[data-sel] .cell .si{grid-row:1/span 2}
+[data-sel] .cell small{font-weight:650;color:var(--ink);font-size:13px;text-align:left}
+[data-sel] .stt{display:block;font-style:normal;font-size:12px;color:var(--ink2);line-height:1.35}
+.gapd summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.gapd summary::-webkit-details-marker{display:none}
+.gapd summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 0;flex:none}
+.gapd[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+}
+@media(max-width:520px){
+.ov-grid{gap:8px;margin-top:20px}
+.ov{padding:13px 16px;gap:3px}
+.ov b{font-size:16px}
+.ov .meter{display:none}
+.ov .v{font-size:13.5px}
+.ov .d{font-size:12.5px;margin-top:0}
+}
+@media(min-width:521px) and (max-width:820px){.ov .meter{display:none}}
+@media(max-width:760px){.gapd summary{min-height:44px}}

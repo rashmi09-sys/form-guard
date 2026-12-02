@@ -250,7 +250,7 @@ TOC = [('question', 'Question'), ('threat', 'Threat model'), ('method', 'Method'
 pages['research.html'] = page('research.html', 'Research · Form Guard', 'Research question, threat model, method, measured results, failures and reproduction steps.', f'''
 <div class="wrap narrow doc"><div class="pagehead"><span class="eyebrow"><i></i>Engineering evidence</span>
 <h1>Research</h1><p class="lede">Everything behind the claims: what was tested, how, what worked, what didn’t, and how to check it yourself. Three separate pieces of evidence: the full Linux matrix (Form Guard on and off), a smaller macOS pilot with real installed browsers, and a Tracker Radar Collector integration.</p>
-<ul class="toc">{''.join(f'<li><a href="#{a}">{n}</a></li>' for a, n in TOC)}</ul></div>
+<ul class="toc scroll">{''.join(f'<li><a href="#{a}">{n}</a></li>' for a, n in TOC)}</ul></div>
 
 <section id="question"><h2>Research question</h2>
 <p>Can a browser stop a page from sending what the user typed into an email or phone field, in plain, encoded or hashed form, to any destination the user didn’t choose, <b>without</b> trusting destination blocklists, and without breaking the submissions and site features the user actually wanted?</p></section>
@@ -539,6 +539,7 @@ pages['compare.html'] = page('compare.html', 'Browser comparison · Form Guard',
 <div id="gaps" class="rows mt20"></div>
 <div id="better" class="rows mt20"></div>
 <div class="tabs scroll" id="scen-tabs" role="tablist" aria-label="Scenario"></div>
+<div class="bsel scroll" id="bsel" role="group" aria-label="Compare Form Guard with"></div>
 <div class="legend" aria-label="Legend"><span><span class="si ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Protection confirmed / functionality preserved</span><span><span class="si leak"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5l6 6M11 5l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>Disclosure observed / functionality broken</span><span><span class="si nt"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Not tested</span><span><span class="si uns"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Unsupported</span><span><span class="si inc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 6.3a2 2 0 1 1 2.7 1.9c-.5.2-.7.5-.7 1v.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="12" r="1.1" fill="currentColor"/></svg></span>Inconclusive</span><span><span class="si pol"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>Allowed by policy</span><span><span class="si ok lx"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.3l3 3L12.5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Dashed: from the full Linux matrix (Form Guard and Chromium only; not part of the Mac pilot)</span></div>
 <div class="rows" id="scen-rows" role="tabpanel"></div>
 <div class="rows"><details class="more"><summary>Full technical matrix ({NCASES} cases)</summary><div class="in" id="matrix"></div></details>
@@ -578,7 +579,7 @@ pages['proposal.html'] = page('proposal.html', 'Integration concept · Form Guar
 <p class="caption cx-label">The other rows are generic placeholders, not copies of any browser’s interface.</p>
 
 <section><div class="sec-head"><h2>Under the hood</h2><p class="lede">Form Guard would sit next to tracker blocking: one checks where requests go, the other checks what they carry.</p></div>
-<div class="arch">{ARCH}</div>
+<div class="arch scroll" tabindex="0" role="region" aria-label="Architecture diagram">{ARCH}</div><p class="swipe-hint">Swipe sideways to see the whole diagram.</p>
 <details class="more"><summary>Today’s research prototype vs. a production feature</summary><div class="in"><div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
 <tr><td>Where it runs</td><td>An external Node process driving Chromium over the DevTools Protocol</td><td>Inside the browser: content-scope-scripts plus native request hooks</td></tr>
 <tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network interception</td></tr>

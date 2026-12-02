@@ -68,3 +68,15 @@
 #tracker-radar .links{padding-left:18px;line-height:1.7}
 @media(max-width:860px){.pipe{grid-template-columns:1fr;gap:26px;max-width:520px}.pipe li+li::before{left:50%;top:-20px;width:2px;height:14px}.pipe li+li::after{left:calc(50% - 4px);top:-10px;border:5px solid transparent;border-top-color:#8B847B}.pipe-stats{grid-template-columns:1fr;max-width:520px}}
 .pipe-stats code{white-space:nowrap}
+/* mobile: shorter art, hint placed under the shield, compact cards */
+@media(max-width:600px){
+.cx-art{min-height:0;padding:14px}
+.cx-art svg{width:170px}
+.hint{top:96px;left:14px}
+.hint::before{left:14px;top:-5px;margin-top:0;border:5px solid transparent;border-top:0;border-bottom-color:var(--ink)}
+.pipe{gap:22px}
+.pipe li{padding:14px 16px 16px}
+.pipe-stats .card{padding:16px 18px}
+.pipe-stats b{font-size:21px}
+}
+@media(min-width:601px) and (max-width:820px){.hint{top:96px;left:14px}.hint::before{left:14px;top:-5px;margin-top:0;border:5px solid transparent;border-top:0;border-bottom-color:var(--ink)}}

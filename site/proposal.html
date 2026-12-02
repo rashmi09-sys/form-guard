@@ -36,7 +36,7 @@
 <p class="caption cx-label">The other rows are generic placeholders, not copies of any browser’s interface.</p>
 
 <section><div class="sec-head"><h2>Under the hood</h2><p class="lede">Form Guard would sit next to tracker blocking: one checks where requests go, the other checks what they carry.</p></div>
-<div class="arch"><svg viewBox="0 0 760 400" role="img" aria-labelledby="ar-t ar-d"><title id="ar-t">Proposed architecture</title>
+<div class="arch scroll" tabindex="0" role="region" aria-label="Architecture diagram"><svg viewBox="0 0 760 400" role="img" aria-labelledby="ar-t ar-d"><title id="ar-t">Proposed architecture</title>
 <desc id="ar-d">Privacy Configuration supplies rules and exceptions to a content-scope-scripts field observer and to native request enforcement. The observer reports which values were typed and when the user submitted. Native enforcement checks each request with the matcher and policy, then reports counts to the Privacy Dashboard. Tracker Radar and web tracking protections keep deciding where the browser may connect; Form Guard adds a check on what leaves.</desc>
 
 <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8B847B"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#2E8A55"/></marker></defs>
@@ -49,7 +49,7 @@
 <path class="a" d="M130 90v56"/><path class="a" d="M240 40C400 40 500 90 560 146"/><path class="a" d="M630 90v56"/>
 <path class="g" d="M320 193h116"/><text class="s" x="330" y="184">value index</text>
 <path class="a" d="M170 300v-60"/><path class="a" d="M320 330C380 330 400 260 450 238"/><text class="s" x="338" y="292">requests</text>
-<path class="g" d="M590 236v60"/></svg></div>
+<path class="g" d="M590 236v60"/></svg></div><p class="swipe-hint">Swipe sideways to see the whole diagram.</p>
 <details class="more"><summary>Today’s research prototype vs. a production feature</summary><div class="in"><div class="scroll" tabindex="0" role="region" aria-label="Prototype vs production"><table class="tbl"><thead><tr><th>Aspect</th><th>This prototype (research)</th><th>A production implementation</th></tr></thead><tbody>
 <tr><td>Where it runs</td><td>An external Node process driving Chromium over the DevTools Protocol</td><td>Inside the browser: content-scope-scripts plus native request hooks</td></tr>
 <tr><td>Request interception</td><td>Fetch domain pauses each request across processes</td><td>In-process network interception</td></tr>
