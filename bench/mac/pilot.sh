@@ -34,31 +34,8 @@ if [ -x "$BRAVE" ] && [ ! -d .profiles/brave-standard ]; then ./bench/mac/prepar
 ./bench/mac/run-automated.sh
 
 echo
-read -r -p "Run the DuckDuckGo part now? (needs your Mac password once; about 5 minutes of clicking) [y/N] " yn
-if [[ "$yn" =~ ^[Yy] ]]; then
-  # Install the restore trap BEFORE changing anything, so any failure or Ctrl-C restores /etc/hosts and the test CA.
-  SRV=""
-  trap 'stop_server; ./bench/mac/teardown.sh; sudo chown -R "$(id -un)" "$OUT" 2>/dev/null || true; cleanup_profiles' EXIT INT TERM
-  ./bench/mac/setup.sh
-  DDGV=$(defaults read "/Applications/DuckDuckGo.app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)
-  sudo "$(which node)" packages/leak-lab/src/server.ts --port 443 --results "$OUT" > "$OUT/ddg-server.log" 2>&1 &
-  SRV=$!; sleep 2
-  open -a DuckDuckGo "https://lab.test/manual"
-  cat <<TXT
-
-In the DuckDuckGo window that just opened (lab.test/manual):
-  1. Browser label:  duckduckgo-macos-$DDGV-default
-  2. For scenario "newsletter", then "phone", do this 3 times each:
-     Start a new run → open the scenario page → follow the on-screen steps
-     (type the shown email/phone, click elsewhere, wait 2 s, press Submit) →
-     close that tab → Record result.
-  Leave DuckDuckGo's protections at their defaults.
-Press Enter here when all 6 runs are recorded.
-TXT
-  read -r _
-  stop_server
-  sudo chown -R "$(id -un)" "$OUT"   # server ran as root; give result files back to you
-fi
+read -r -p "Run the DuckDuckGo part now? (asks for your Mac password for /etc/hosts and the temporary test CA) [y/N] " yn
+if [[ "$yn" =~ ^[Yy] ]]; then OUT="$OUT-ddg" ./bench/mac/ddg-run.sh; fi
 python3 bench/analyse.py "$OUT" >/dev/null && python3 bench/compare.py "$OUT" > /dev/null || true
 zip -qr ~/Desktop/form-guard-mac-pilot.zip "$OUT"
 echo; echo "Done. Attach ~/Desktop/form-guard-mac-pilot.zip in the chat with Claude."

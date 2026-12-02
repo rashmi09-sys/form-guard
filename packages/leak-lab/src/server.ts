@@ -157,8 +157,13 @@ function ensureCert(dir: string) {
 export const HOSTS = ['shop.test', 'collect.shop.test', 'cdn.unknown-analytics.test', 'unknown-analytics.test', 'ads.unknown-analytics.test',
   'ws.unknown-analytics.test', 'connect.facebook.net', 'pay.vendor.test', 'forms.vendor.test', 'idp.test', 'partner.test', 'lab.test'];
 
-export async function startServer(opts: { port?: number; wsPort?: number; certDir?: string; resultsDir?: string } = {}) {
+export async function startServer(opts: { port?: number; wsPort?: number; certDir?: string; resultsDir?: string; publicPort?: number } = {}) {
   const port = opts.port ?? 8443, wsPort = opts.wsPort ?? 8444;
+  // When browsers reach the lab through /etc/hosts (no port mapping, e.g. DuckDuckGo on macOS) and the
+  // server cannot use 443, every lab URL it emits gets an explicit port. Hostnames, paths and the
+  // same-origin / same-site / cross-site relationships between test hosts are unchanged.
+  const PORT_RE = opts.publicPort && opts.publicPort !== 443 ? new RegExp(`https://(${HOSTS.map(h => h.replace(/\./g, '\\.')).join('|')})(?=[/"'?\\s<])`, 'g') : null;
+  const withPort = (t: string) => PORT_RE ? t.replace(PORT_RE, `https://$1:${opts.publicPort}`) : t;
   const tls = ensureCert(opts.certDir ?? path.join(ROOT, '..', '..', '.tmp', 'certs'));
 
   const handler = async (req: any, res: any) => {
@@ -167,6 +172,7 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
     const p = url.split('?')[0];
     const body = await readBody(req);
     const send = (code: number, type: string, data: string | Buffer = '', extra: Record<string, string> = {}) => {
+      if (PORT_RE) { if (typeof data === 'string') data = withPort(data); if (extra.location) extra = { ...extra, location: withPort(extra.location + ' ').trimEnd() }; }
       res.writeHead(code, { 'content-type': type, 'access-control-allow-origin': '*', 'cache-control': 'no-store', ...extra }); res.end(data);
     };
     if (req.method === 'OPTIONS') return send(204, 'text/plain', '', { 'access-control-allow-methods': 'GET,POST,PUT', 'access-control-allow-headers': '*', 'access-control-max-age': '600' });
@@ -241,6 +247,7 @@ export async function startServer(opts: { port?: number; wsPort?: number; certDi
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-  const s = await startServer({ port: Number(arg('--port') ?? 8443), wsPort: Number(arg('--ws-port') ?? 8444), resultsDir: arg('--results') ? path.resolve(arg('--results')!) : undefined });
+  const s = await startServer({ port: Number(arg('--port') ?? 8443), wsPort: Number(arg('--ws-port') ?? 8444), resultsDir: arg('--results') ? path.resolve(arg('--results')!) : undefined,
+    publicPort: arg('--public-port') ? Number(arg('--public-port')) : undefined });
   console.log(`Leak Lab listening on 127.0.0.1:${s.port} (WS ${s.wsPort}). Map these hosts to 127.0.0.1: ${HOSTS.join(' ')}`);
 }
