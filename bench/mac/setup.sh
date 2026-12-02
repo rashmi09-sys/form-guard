@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 HOSTS=$(cat bench/mac/hosts.txt)
-command -v mkcert >/dev/null || { echo "Install mkcert first:  brew install mkcert nss"; exit 1; }
+command -v mkcert >/dev/null || { echo "Install mkcert first:  brew install mkcert"; exit 1; }
 mkcert -install                                   # adds a local CA to the macOS keychain (asks for your password)
 mkdir -p .tmp/certs
 # shellcheck disable=SC2086

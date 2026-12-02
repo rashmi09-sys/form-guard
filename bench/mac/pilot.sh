@@ -8,6 +8,10 @@
 # certificate; both are removed automatically at the end (bench/mac/teardown.sh).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Always clean up throw-away browser profiles, even after Ctrl-C or an error.
+cleanup_profiles() { rm -rf "${TMPDIR:-/tmp}"/fg-profile-* 2>/dev/null || true; }
+trap cleanup_profiles EXIT
+command -v python3 >/dev/null || { echo "Need python3 (run: xcode-select --install)"; exit 1; }
 export RUNS=${RUNS:-3} SCENARIOS=${SCENARIOS:-newsletter,phone}
 export OUT=${OUT:-results/$(date -u +%Y-%m-%d)-mac-pilot}
 mkdir -p "$OUT"
@@ -26,8 +30,9 @@ if [ -x "$BRAVE" ] && [ ! -d .profiles/brave-standard ]; then ./bench/mac/prepar
 echo
 read -r -p "Run the DuckDuckGo part now? (needs your Mac password once; about 5 minutes of clicking) [y/N] " yn
 if [[ "$yn" =~ ^[Yy] ]]; then
+  # Install the restore trap BEFORE changing anything, so any failure or Ctrl-C restores /etc/hosts and the test CA.
+  trap 'sudo kill "${SRV:-0}" 2>/dev/null || true; ./bench/mac/teardown.sh; sudo chown -R "$(id -un)" "$OUT" 2>/dev/null || true; cleanup_profiles' EXIT INT TERM
   ./bench/mac/setup.sh
-  trap './bench/mac/teardown.sh' EXIT
   DDGV=$(defaults read "/Applications/DuckDuckGo.app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo unknown)
   sudo "$(which node)" packages/leak-lab/src/server.ts --port 443 --results "$OUT" > "$OUT/ddg-server.log" 2>&1 &
   SRV=$!; sleep 2
@@ -45,6 +50,7 @@ Press Enter here when all 6 runs are recorded.
 TXT
   read -r _
   sudo kill "$SRV" || true
+  sudo chown -R "$(id -un)" "$OUT"   # server ran as root; give result files back to you
 fi
 python3 bench/analyse.py "$OUT" >/dev/null && python3 bench/compare.py "$OUT" > /dev/null || true
 zip -qr ~/Desktop/form-guard-mac-pilot.zip "$OUT"
